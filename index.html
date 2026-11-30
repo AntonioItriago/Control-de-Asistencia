@@ -1288,7 +1288,7 @@
             var latDefault = lat && !isNaN(parseFloat(lat)) ? parseFloat(lat) : 10.4806;
             var lngDefault = lng && !isNaN(parseFloat(lng)) ? parseFloat(lng) : -66.9036;
             mapaEmpresa = L.map('mapa-empresa').setView([latDefault, lngDefault], 15);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(mapaEmpresa);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(mapaEmpresa);
             marcadorEmpresa = L.marker([latDefault, lngDefault], { draggable: true }).addTo(mapaEmpresa);
             marcadorEmpresa.on('dragend', function(e) {
                 var pos = e.target.getLatLng();
