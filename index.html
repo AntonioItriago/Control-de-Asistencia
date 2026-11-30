@@ -678,9 +678,10 @@
             }
         }
         function mostrarInfoEmpresaEnPanel() {
-            if (!infoEmpresaGlobal) return;
-            var sloganDiv = document.getElementById('user-slogan');
-            if (sloganDiv && infoEmpresaGlobal.slogan) sloganDiv.innerText = '"' + infoEmpresaGlobal.slogan + '"';
+            if (infoEmpresaGlobal) {
+                var sloganDiv = document.getElementById('user-slogan');
+                if (sloganDiv && infoEmpresaGlobal.slogan) sloganDiv.innerText = '"' + infoEmpresaGlobal.slogan + '"';
+            }
             mostrarBloqueInstalacionOSlogan();
         }
 
@@ -819,6 +820,18 @@
             } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
         }
 
+        // ==================== DETECCIÓN DE DISPOSITIVO ====================
+        function esDispositivoMovil() {
+            if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') {
+                if (navigator.userAgentData.mobile) return true;
+            }
+            var ua = navigator.userAgent || navigator.vendor || window.opera || '';
+            if (/android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(ua)) return true;
+            if (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
+            if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.screen.width, window.innerWidth) <= 900) return true;
+            return false;
+        }
+
         // ==================== LOGIN ====================
         async function iniciarSesion() {
             var user = document.getElementById('usuario').value.trim();
@@ -834,7 +847,10 @@
                     document.getElementById('pantalla-login').classList.remove('activa');
                     document.getElementById('main-container').classList.remove('login-container');
                     var rol = String(data.rol).toLowerCase().trim();
-                    if (rol === 'admin' || rol === 'administrador') {
+                    var esAdmin = (rol === 'admin' || rol === 'administrador');
+                    var esMovil = esDispositivoMovil();
+
+                    if (esAdmin && !esMovil) {
                         document.getElementById('nombre-admin').innerText = data.nombre || user;
                         document.getElementById('pantalla-admin').classList.add('activa');
                         cargarTurnosEnSelects();
