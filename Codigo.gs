@@ -691,12 +691,19 @@ function calcularNominaInterna(data) {
 
   const asistIndex = {};
   const sheetAsist = ss.getSheetByName('Asistencias');
+  let totalFilasAsist = 0;
+  let primerasFechasAsist = [];
+  let ultimasFechasAsist = [];
   if (sheetAsist) {
     const asistData = sheetAsist.getDataRange().getValues();
+    totalFilasAsist = Math.max(0, asistData.length - 1);
     for (let i = 1; i < asistData.length; i++) {
       const usr = String(asistData[i][1] || '').trim();
       const fec = formatearFecha(asistData[i][3]);
       if (usr && fec) {
+        if (primerasFechasAsist.length < 3) primerasFechasAsist.push(usr + ':' + fec);
+        ultimasFechasAsist.push(usr + ':' + fec);
+        if (ultimasFechasAsist.length > 3) ultimasFechasAsist.shift();
         asistIndex[usr + '_' + fec] = {
           horaEntrada: formatearHora(asistData[i][4]),
           horaComidaIn: formatearHora(asistData[i][7]),
@@ -828,7 +835,13 @@ function calcularNominaInterna(data) {
     totalEmpleados: totalEmpleados,
     totalBruto: totalBruto,
     alertas: alertas,
-    detalles: detalles
+    detalles: detalles,
+    debugInfo: {
+      totalFilasAsist: totalFilasAsist,
+      primerasAsist: primerasFechasAsist,
+      ultimasAsist: ultimasFechasAsist,
+      tzSheet: ss.getSpreadsheetTimeZone()
+    }
   };
 }
 
@@ -1108,7 +1121,12 @@ function obtenerUltimaNominaEmpleado(usuario) {
 // ==================== AUXILIARES ====================
 function formatearFecha(valor) {
   if (!valor) return '';
-  if (valor instanceof Date) return Utilities.formatDate(valor, 'America/Caracas', 'dd/MM/yyyy');
+  if (valor instanceof Date) {
+    const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'America/Caracas';
+    return Utilities.formatDate(valor, tz, 'dd/MM/yyyy');
+  }
+  const d = parsearFechaGS(valor);
+  if (d) return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear();
   return String(valor).trim();
 }
 

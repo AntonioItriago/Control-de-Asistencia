@@ -1824,11 +1824,21 @@
 
             var p = preNominaActual;
             var mon = (p.config && p.config.moneda) ? p.config.moneda : monedaGlobal;
+            var dbgHtml = '';
+            if (p.totalBruto === 0 && p.debugInfo) {
+                dbgHtml = '<div style="font-size:11px;color:#856404;background:#fff3cd;padding:6px 8px;border-radius:5px;margin-top:6px;">' +
+                    '🔎 <strong>Diagnóstico:</strong> Filas leídas en Asistencias: <strong>' + p.debugInfo.totalFilasAsist + '</strong> | ' +
+                    'Zona horaria Sheet: <strong>' + escHtml(p.debugInfo.tzSheet) + '</strong> | ' +
+                    'Primeras: ' + escHtml((p.debugInfo.primerasAsist || []).join(', ')) + ' | ' +
+                    'Últimas: ' + escHtml((p.debugInfo.ultimasAsist || []).join(', ')) +
+                    '</div>';
+            }
             document.getElementById('resumen-pre-nomina').innerHTML =
                 '<strong>Período:</strong> <span style="text-transform:capitalize;">' + escHtml(p.periodo) + '</span> (' + escHtml(p.fechaInicio) + ' al ' + escHtml(p.fechaFin) + ') &nbsp;|&nbsp; ' +
                 '<strong>Empleados:</strong> ' + p.totalEmpleados + ' &nbsp;|&nbsp; ' +
                 '<strong>Total Neto Estimado:</strong> ' + formatearMonedaVE(p.totalBruto, mon) +
-                '<div style="font-size:12px;color:#555;margin-top:4px;">💡 Si cambiaste las fechas arriba, pulsa <strong>"🔄 Volver a Procesar Pre-Nómina"</strong>. Para ajustar faltas o horas de un trabajador, pulsa <strong>✏️</strong> en su fila.</div>';
+                '<div style="font-size:12px;color:#555;margin-top:4px;">💡 Si cambiaste las fechas arriba, pulsa <strong>"🔄 Volver a Procesar Pre-Nómina"</strong>. Para ajustar faltas o horas de un trabajador, pulsa <strong>✏️</strong> en su fila.</div>' +
+                dbgHtml;
 
             var alertasPre = document.getElementById('alertas-pre-nomina');
             if (p.alertas && p.alertas.length > 0) {
