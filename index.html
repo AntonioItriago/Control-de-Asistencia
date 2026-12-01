@@ -1245,7 +1245,7 @@
                 } else {
                     html += '<td><button class="btn-small btn-danger" onclick="abrirModalSalidaAdmin(\'' + reg.usuario + '\',\'' + String(reg.nombre).replace(/'/g, "\\'") + '\',\'' + reg.fechaEntrada + '\')">🚪 Cerrar</button></td>';
                 }
-                html += '<td>' + (reg.tiempoProductivo || '-') + '</td>';
+                html += '<td>' + formatearHoraCliente(reg.tiempoProductivo) + '</td>';
                 var ev = reg.entradaValida;
                 if (ev === '1') html += '<td style="text-align:center;"><span style="background:#28a745;color:white;padding:3px 8px;border-radius:4px;font-weight:600;">1 ✅</span></td>';
                 else if (ev === '0') html += '<td style="text-align:center;"><span style="background:#dc3545;color:white;padding:3px 8px;border-radius:4px;font-weight:600;">0 ⚠️</span></td>';
@@ -1336,7 +1336,7 @@
                     html += '<tr><td><strong>🍽️ Comida In:</strong></td><td>' + formatearHoraCliente(miRegistro.horaIniRef) + '</td></tr>';
                     html += '<tr><td><strong>☕ Comida Out:</strong></td><td>' + formatearHoraCliente(miRegistro.horaFinRef) + '</td></tr>';
                     html += '<tr><td><strong>🚪 Salida:</strong></td><td>' + formatearHoraCliente(miRegistro.horaSalida) + '</td></tr>';
-                    html += '<tr><td><strong>⏱️ T. Productivo:</strong></td><td>' + (miRegistro.tiempoProductivo || '-') + '</td></tr>';
+                    html += '<tr><td><strong>⏱️ T. Productivo:</strong></td><td>' + formatearHoraCliente(miRegistro.tiempoProductivo) + '</td></tr>';
                     html += '<tr><td><strong>🎯 Entrada Válida:</strong></td><td>' + (miRegistro.entradaValida === '1' ? '✅ Dentro del perímetro' : (miRegistro.entradaValida === '0' ? '⚠️ Fuera del perímetro' : '-')) + '</td></tr>';
                     html += '<tr><td><strong>🎯 Salida Válida:</strong></td><td>' + (miRegistro.salidaValida === '1' ? '✅ Dentro del perímetro' : (miRegistro.salidaValida === '0' ? '⚠️ Fuera del perímetro' : '-')) + '</td></tr>';
                     html += '</tbody></table>';

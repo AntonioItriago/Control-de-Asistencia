@@ -398,8 +398,8 @@ function listarAsistencias() {
         horaSalida: formatearHora(datos[i][12]),
         ubicacionSalida: String(datos[i][13]).trim(),
         fotoSalida: String(datos[i][14]).trim(),
-        tiempoProductivo: String(datos[i][15]).trim(),
-        tiempoTotal: String(datos[i][16]).trim()
+        tiempoProductivo: formatearHora(datos[i][15]),
+        tiempoTotal: formatearHora(datos[i][16])
       });
     }
   }
