@@ -341,9 +341,9 @@ function editarEmpleado(data) {
       const fila = i + 1;
       if (data.area !== undefined) sheet.getRange(fila, 4).setValue(data.area);
       if (data.cargo !== undefined) sheet.getRange(fila, 5).setValue(data.cargo);
-      if (data.perfil !== undefined) sheet.getRange(fila, 6).setValue(String(data.perfil).trim().toLowerCase());
       if (data.celular !== undefined) sheet.getRange(fila, 7).setValue(data.celular);
       if (data.correo !== undefined) sheet.getRange(fila, 8).setValue(data.correo);
+      if (data.perfil !== undefined) sheet.getRange(fila, 6).setValue(String(data.perfil).trim().toLowerCase());
       // Nuevos campos (cédula col 9 NO es editable)
       if (data.salarioBase !== undefined) sheet.getRange(fila, 10).setValue(parseFloat(data.salarioBase) || 0);
       if (data.tipoSalario !== undefined) sheet.getRange(fila, 11).setValue(data.tipoSalario);
@@ -1056,4 +1056,5 @@ function guardarFoto(base64, nombre) {
   } catch (error) {
     return 'Error: ' + error.message;
   }
+} }
 }
