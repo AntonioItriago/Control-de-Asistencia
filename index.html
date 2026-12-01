@@ -344,9 +344,22 @@
                     <label>📅 Feriados regionales adicionales (dd/mm/aaaa separados por coma):</label>
                     <input type="text" id="nom-feriados-extra" placeholder="26/12/2024, 27/12/2024">
                 </div>
-                <button class="btn-success" onclick="generarNomina()" id="btn-generar-nomina">🚀 Calcular y Generar Nómina</button>
+                <button class="btn-info" onclick="calcularPreNomina()" id="btn-generar-nomina">🔍 Calcular Pre-Nómina</button>
                 <p id="msg-nomina" class="exito"></p>
                 <div id="alertas-nomina"></div>
+
+                <!-- Pre-Nómina (Borrador editable antes de procesar) -->
+                <div id="sec-pre-nomina" style="display:none; background:#f8fbff; border:2px solid #007bff; border-radius:10px; padding:16px; margin-top:15px;">
+                    <h3 style="margin-top:0;">📝 Pre-Nómina — Revisión y Ajustes</h3>
+                    <div id="resumen-pre-nomina" class="info-box" style="font-size:14px; text-align:left;"></div>
+                    <div id="alertas-pre-nomina"></div>
+                    <div class="tabla-scroll" id="tabla-pre-nomina"></div>
+                    <div class="grid-3" style="margin-top:15px;">
+                        <button class="btn-warning" onclick="calcularPreNomina()" id="btn-reprocesar-prenomina">🔄 Volver a Procesar Pre-Nómina</button>
+                        <button class="btn-success" onclick="confirmarPreNomina()" id="btn-confirmar-nomina">✅ Confirmar y Procesar Nómina</button>
+                        <button class="btn-secondary" onclick="descartarPreNomina()">❌ Descartar Borrador</button>
+                    </div>
+                </div>
 
                 <!-- Lista de nóminas -->
                 <h3>📂 Nóminas Procesadas</h3>
@@ -496,6 +509,35 @@
                 <div class="modal-buttons">
                     <button onclick="guardarAjusteLinea()" class="btn-success">💾 Aplicar Ajuste</button>
                     <button onclick="cerrarModalAjusteLinea()" class="btn-secondary">❌ Cancelar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL AJUSTE PRE-NÓMINA -->
+        <div id="modal-ajuste-prenomina" class="modal">
+            <div class="modal-content" style="max-width:520px; text-align:left;">
+                <h3>✏️ Ajustar Trabajador en Pre-Nómina</h3>
+                <div class="info-box" style="background:#e7f1ff;font-size:13px;">
+                    Trabajador: <strong id="pre-nombre-display"></strong><br>
+                    <span id="pre-turno-display" style="font-size:12px;color:#555;"></span>
+                </div>
+                <input type="hidden" id="pre-idx">
+                <div class="grid-2">
+                    <div class="form-group"><label>Días Trabajados:</label><input type="number" min="0" id="pre-diasTrabajados"></div>
+                    <div class="form-group"><label>Inasistencias (faltas):</label><input type="number" min="0" id="pre-inasistencias"></div>
+                    <div class="form-group"><label>Horas Ordinarias:</label><input type="number" step="0.01" min="0" id="pre-horasOrd"></div>
+                    <div class="form-group"><label>Horas Nocturnas Ord.:</label><input type="number" step="0.01" min="0" id="pre-horasNoctOrd"></div>
+                    <div class="form-group"><label>Minutos de Retardo:</label><input type="number" min="0" id="pre-minRetardo"></div>
+                    <div class="form-group"><label>Horas Extra Diurnas:</label><input type="number" step="0.01" min="0" id="pre-horasExtD"></div>
+                    <div class="form-group"><label>Horas Extra Nocturnas:</label><input type="number" step="0.01" min="0" id="pre-horasExtN"></div>
+                    <div class="form-group"><label>Horas en Feriado:</label><input type="number" step="0.01" min="0" id="pre-horasFer"></div>
+                    <div class="form-group"><label>➕ Bonificaciones:</label><input type="number" step="0.01" min="0" id="pre-bonificaciones"></div>
+                    <div class="form-group"><label>➖ Deducciones manuales:</label><input type="number" step="0.01" min="0" id="pre-deducciones"></div>
+                </div>
+                <div class="form-group"><label>💬 Observaciones:</label><textarea id="pre-observaciones" style="min-height:60px;" placeholder="Motivo del ajuste (ej. reposo, hora extra autorizada, etc.)"></textarea></div>
+                <div class="modal-buttons">
+                    <button onclick="guardarAjustePreNomina()" class="btn-success">💾 Aplicar y Recalcular</button>
+                    <button onclick="cerrarModalAjustePreNomina()" class="btn-secondary">❌ Cancelar</button>
                 </div>
             </div>
         </div>
@@ -1705,50 +1747,220 @@
             } catch (e) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
         }
 
-        // ==================== NÓMINA: GENERAR / LISTAR / DETALLE / RECIBO ====================
-        async function generarNomina() {
+        // ==================== NÓMINA: PRE-NÓMINA / GENERAR / LISTAR / DETALLE / RECIBO ====================
+        let preNominaActual = null;
+
+        function obtenerParametrosFormularioNomina() {
             var periodo = document.getElementById('nom-periodo').value;
             var iniISO = document.getElementById('nom-inicio').value;
             var finISO = document.getElementById('nom-fin').value;
             var extraCSV = document.getElementById('nom-feriados-extra').value;
             var msg = document.getElementById('msg-nomina');
-            var alertasDiv = document.getElementById('alertas-nomina');
-            alertasDiv.innerHTML = '';
 
-            if (!iniISO || !finISO) { msg.innerText = '❌ Selecciona fecha de inicio y fin'; msg.style.color = 'red'; return; }
-            if (fechaATimestamp(finISO) < fechaATimestamp(iniISO)) { msg.innerText = '❌ La fecha fin debe ser posterior a la fecha inicio'; msg.style.color = 'red'; return; }
+            if (!iniISO || !finISO) { msg.innerText = '❌ Selecciona fecha de inicio y fin'; msg.style.color = 'red'; return null; }
+            if (fechaATimestamp(finISO) < fechaATimestamp(iniISO)) { msg.innerText = '❌ La fecha fin debe ser posterior a la fecha inicio'; msg.style.color = 'red'; return null; }
 
             var parsedExtra = parsearFeriadosAdicionales(extraCSV);
             if (parsedExtra.invalidos.length > 0) {
                 msg.innerText = '❌ Formato inválido en feriados adicionales (usa dd/mm/aaaa): ' + parsedExtra.invalidos.join(', ');
                 msg.style.color = 'red';
-                return;
+                return null;
             }
-
             var feriadosNac = obtenerFeriadosEnRango(iniISO, finISO).map(function(f) { return f.fecha; });
             var todosFeriados = Array.from(new Set(feriadosNac.concat(parsedExtra.validos)));
 
+            return {
+                periodo: periodo,
+                iniISO: iniISO,
+                finISO: finISO,
+                fechaInicio: formatearFechaCliente(iniISO),
+                fechaFin: formatearFechaCliente(finISO),
+                feriados: todosFeriados
+            };
+        }
+
+        async function calcularPreNomina() {
+            var params = obtenerParametrosFormularioNomina();
+            if (!params) return;
+
+            var msg = document.getElementById('msg-nomina');
+            var alertasDiv = document.getElementById('alertas-nomina');
+            alertasDiv.innerHTML = '';
+
             var btn = document.getElementById('btn-generar-nomina');
+            var btnRe = document.getElementById('btn-reprocesar-prenomina');
             btn.disabled = true;
-            msg.innerText = '⏳ Calculando nómina según LOTTT...'; msg.style.color = 'blue';
+            if (btnRe) btnRe.disabled = true;
+            msg.innerText = '⏳ Calculando Pre-Nómina según LOTTT...'; msg.style.color = 'blue';
 
             try {
                 var res = await llamarAppsScript({
-                    accion: 'generar_nomina',
-                    periodo: periodo,
-                    fechaInicio: formatearFechaCliente(iniISO),
-                    fechaFin: formatearFechaCliente(finISO),
-                    feriados: todosFeriados,
-                    admin: nombreUsuarioActual || usuarioActual
+                    accion: 'calcular_pre_nomina',
+                    periodo: params.periodo,
+                    fechaInicio: params.fechaInicio,
+                    fechaFin: params.fechaFin,
+                    feriados: params.feriados
                 });
                 if (res.exito) {
-                    msg.innerText = '✅ Nómina ' + res.idNomina + ' generada (' + res.totalEmpleados + ' empleados | Total: ' + formatearMonedaVE(res.totalBruto) + ')';
+                    preNominaActual = res;
+                    msg.innerText = '📝 Pre-Nómina lista para revisión (' + res.totalEmpleados + ' empleados | Total estimado: ' + formatearMonedaVE(res.totalBruto) + '). Puedes ajustar fechas o trabajadores antes de confirmar.';
+                    msg.style.color = '#0d6efd';
+                    renderizarPreNomina();
+                } else {
+                    msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red';
+                }
+            } catch (e) {
+                msg.innerText = '❌ Error de conexión'; msg.style.color = 'red';
+            } finally {
+                btn.disabled = false;
+                if (btnRe) btnRe.disabled = false;
+            }
+        }
+
+        function renderizarPreNomina() {
+            var sec = document.getElementById('sec-pre-nomina');
+            if (!preNominaActual) { sec.style.display = 'none'; return; }
+            sec.style.display = 'block';
+
+            var p = preNominaActual;
+            var mon = (p.config && p.config.moneda) ? p.config.moneda : monedaGlobal;
+            document.getElementById('resumen-pre-nomina').innerHTML =
+                '<strong>Período:</strong> <span style="text-transform:capitalize;">' + escHtml(p.periodo) + '</span> (' + escHtml(p.fechaInicio) + ' al ' + escHtml(p.fechaFin) + ') &nbsp;|&nbsp; ' +
+                '<strong>Empleados:</strong> ' + p.totalEmpleados + ' &nbsp;|&nbsp; ' +
+                '<strong>Total Neto Estimado:</strong> ' + formatearMonedaVE(p.totalBruto, mon) +
+                '<div style="font-size:12px;color:#555;margin-top:4px;">💡 Si cambiaste las fechas arriba, pulsa <strong>"🔄 Volver a Procesar Pre-Nómina"</strong>. Para ajustar faltas o horas de un trabajador, pulsa <strong>✏️</strong> en su fila.</div>';
+
+            var alertasPre = document.getElementById('alertas-pre-nomina');
+            if (p.alertas && p.alertas.length > 0) {
+                alertasPre.innerHTML = p.alertas.map(function(a) { return '<div class="alerta-lottt">' + escHtml(a) + '</div>'; }).join('');
+            } else {
+                alertasPre.innerHTML = '';
+            }
+
+            var cont = document.getElementById('tabla-pre-nomina');
+            if (!p.detalles || p.detalles.length === 0) {
+                cont.innerHTML = '<p class="loading">No hay empleados con turno asignado para este período.</p>';
+                return;
+            }
+            var html = '<table class="tabla-nomina"><thead><tr>';
+            html += '<th>Empleado</th><th>Turno</th><th>Días</th><th>Inas.</th><th>H.Ord</th><th>H.Noct</th><th>Ret(m)</th><th>H.Ex.D</th><th>H.Ex.N</th><th>Fer(h)</th><th>Bonif.</th><th>Deduc.</th><th>Neto</th><th>Ajustar</th>';
+            html += '</tr></thead><tbody>';
+            p.detalles.forEach(function(d, idx) {
+                var badgeEdit = d.ajustado ? ' <span class="badge badge-warning">✏️</span>' : '';
+                html += '<tr>';
+                html += '<td><strong>' + escHtml(d.nombre) + '</strong>' + badgeEdit + '</td>';
+                html += '<td>' + escHtml(d.turnoNombre) + '</td>';
+                html += '<td>' + d.diasTrabajados + '/' + d.diasLaborables + '</td>';
+                html += '<td>' + (d.inasistencias > 0 ? '<span class="badge badge-danger">' + d.inasistencias + '</span>' : '0') + '</td>';
+                html += '<td>' + d.horasOrdinarias + '</td>';
+                html += '<td>' + d.horasNoctOrdinarias + '</td>';
+                html += '<td>' + d.minutosRetardo + '</td>';
+                html += '<td>' + d.horasExtDiurnas + '</td>';
+                html += '<td>' + d.horasExtNocturnas + '</td>';
+                html += '<td>' + d.horasFeriado + '</td>';
+                html += '<td class="monto">' + formatearMonedaVE(d.bonificaciones, mon) + '</td>';
+                html += '<td class="monto">' + formatearMonedaVE(d.deducciones + d.deducRetardos, mon) + '</td>';
+                html += '<td class="monto"><strong>' + formatearMonedaVE(d.totalNeto, mon) + '</strong></td>';
+                html += '<td><button class="btn-small btn-warning" onclick="abrirAjustePreNomina(' + idx + ')" title="Ajustar horas, faltas o bonos">✏️</button></td>';
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            cont.innerHTML = html;
+        }
+
+        function abrirAjustePreNomina(idx) {
+            if (!preNominaActual || !preNominaActual.detalles[idx]) return;
+            var d = preNominaActual.detalles[idx];
+            document.getElementById('pre-idx').value = idx;
+            document.getElementById('pre-nombre-display').innerText = d.nombre;
+            document.getElementById('pre-turno-display').innerText = 'Turno: ' + d.turnoNombre + ' (Días lab.: ' + d.diasLaborables + ')';
+            document.getElementById('pre-diasTrabajados').value = d.diasTrabajados;
+            document.getElementById('pre-inasistencias').value = d.inasistencias;
+            document.getElementById('pre-horasOrd').value = d.horasOrdinarias;
+            document.getElementById('pre-horasNoctOrd').value = d.horasNoctOrdinarias;
+            document.getElementById('pre-minRetardo').value = d.minutosRetardo;
+            document.getElementById('pre-horasExtD').value = d.horasExtDiurnas;
+            document.getElementById('pre-horasExtN').value = d.horasExtNocturnas;
+            document.getElementById('pre-horasFer').value = d.horasFeriado;
+            document.getElementById('pre-bonificaciones').value = d.bonificaciones || 0;
+            document.getElementById('pre-deducciones').value = d.deducciones || 0;
+            document.getElementById('pre-observaciones').value = d.observaciones || '';
+            document.getElementById('modal-ajuste-prenomina').style.display = 'block';
+        }
+        function cerrarModalAjustePreNomina() {
+            document.getElementById('modal-ajuste-prenomina').style.display = 'none';
+        }
+        function guardarAjustePreNomina() {
+            var idx = parseInt(document.getElementById('pre-idx').value);
+            if (!preNominaActual || !preNominaActual.detalles[idx]) return;
+            var d = preNominaActual.detalles[idx];
+            var cfg = preNominaActual.config || {};
+
+            d.diasTrabajados = parseInt(document.getElementById('pre-diasTrabajados').value) || 0;
+            d.inasistencias = parseInt(document.getElementById('pre-inasistencias').value) || 0;
+            d.horasOrdinarias = parseFloat(document.getElementById('pre-horasOrd').value) || 0;
+            d.horasNoctOrdinarias = parseFloat(document.getElementById('pre-horasNoctOrd').value) || 0;
+            d.minutosRetardo = parseInt(document.getElementById('pre-minRetardo').value) || 0;
+            d.horasExtDiurnas = parseFloat(document.getElementById('pre-horasExtD').value) || 0;
+            d.horasExtNocturnas = parseFloat(document.getElementById('pre-horasExtN').value) || 0;
+            d.horasFeriado = parseFloat(document.getElementById('pre-horasFer').value) || 0;
+            d.bonificaciones = parseFloat(document.getElementById('pre-bonificaciones').value) || 0;
+            d.deducciones = parseFloat(document.getElementById('pre-deducciones').value) || 0;
+            d.observaciones = document.getElementById('pre-observaciones').value.trim();
+
+            var horasJornadaNormal = parseFloat(cfg.horasJornadaNormal) || 8;
+            var salarioBase = parseFloat(d.salarioBase) || 0;
+            var tarifaHora = d.tipoSalario === 'jornada' ? (salarioBase / horasJornadaNormal) : salarioBase;
+            var r2 = function(n) { return Math.round(n * 100) / 100; };
+
+            d.montoOrdinario = r2(d.horasOrdinarias * tarifaHora);
+            d.montoBonoNocturno = r2(d.horasNoctOrdinarias * tarifaHora * (parseFloat(cfg.recargoBonoNocturno) || 0.30));
+            d.montoExtDiurno = r2(d.horasExtDiurnas * tarifaHora * (parseFloat(cfg.recargoExtraDiurno) || 1.50));
+            d.montoExtNocturno = r2(d.horasExtNocturnas * tarifaHora * (parseFloat(cfg.recargoExtraNocturno) || 1.80));
+            d.montoFeriado = r2(d.horasFeriado * tarifaHora * (parseFloat(cfg.recargoFeriado) || 2.00));
+            var factorRet = isNaN(parseFloat(cfg.factorDeducRetardo)) ? 1.0 : parseFloat(cfg.factorDeducRetardo);
+            d.deducRetardos = r2(d.minutosRetardo * (tarifaHora / 60) * factorRet);
+            d.totalNeto = r2(d.montoOrdinario + d.montoBonoNocturno + d.montoExtDiurno + d.montoExtNocturno + d.montoFeriado + d.bonificaciones - d.deducciones - d.deducRetardos);
+            d.ajustado = true;
+
+            var nuevoTotal = 0;
+            preNominaActual.detalles.forEach(function(item) { nuevoTotal = r2(nuevoTotal + (parseFloat(item.totalNeto) || 0)); });
+            preNominaActual.totalBruto = nuevoTotal;
+
+            cerrarModalAjustePreNomina();
+            renderizarPreNomina();
+            var msg = document.getElementById('msg-nomina');
+            msg.innerText = '✏️ Ajuste aplicado a ' + d.nombre + ' en Pre-Nómina. Total actualizado: ' + formatearMonedaVE(nuevoTotal);
+            msg.style.color = '#0d6efd';
+        }
+
+        async function confirmarPreNomina() {
+            if (!preNominaActual || !preNominaActual.detalles || preNominaActual.detalles.length === 0) return;
+            if (!confirm('¿Confirmar y procesar definitivamente esta nómina (' + preNominaActual.totalEmpleados + ' empleados | ' + formatearMonedaVE(preNominaActual.totalBruto) + ')?')) return;
+
+            var btn = document.getElementById('btn-confirmar-nomina');
+            var msg = document.getElementById('msg-nomina');
+            btn.disabled = true;
+            msg.innerText = '⏳ Guardando nómina definitiva...'; msg.style.color = 'blue';
+
+            try {
+                var res = await llamarAppsScript({
+                    accion: 'confirmar_nomina',
+                    periodo: preNominaActual.periodo,
+                    fechaInicio: preNominaActual.fechaInicio,
+                    fechaFin: preNominaActual.fechaFin,
+                    feriados: preNominaActual.feriados,
+                    admin: nombreUsuarioActual || usuarioActual,
+                    detalles: preNominaActual.detalles
+                });
+                if (res.exito) {
+                    var label = preNominaActual.periodo + ' (' + preNominaActual.fechaInicio + ' - ' + preNominaActual.fechaFin + ')';
+                    preNominaActual = null;
+                    document.getElementById('sec-pre-nomina').style.display = 'none';
+                    msg.innerText = '✅ Nómina ' + res.idNomina + ' procesada (' + res.totalEmpleados + ' empleados | Total: ' + formatearMonedaVE(res.totalBruto) + ')';
                     msg.style.color = 'green';
-                    if (res.alertas && res.alertas.length > 0) {
-                        alertasDiv.innerHTML = res.alertas.map(function(a) { return '<div class="alerta-lottt">' + escHtml(a) + '</div>'; }).join('');
-                    }
                     await listarNominas();
-                    verDetalleNomina(res.idNomina, periodo + ' (' + formatearFechaCliente(iniISO) + ' - ' + formatearFechaCliente(finISO) + ')');
+                    verDetalleNomina(res.idNomina, label);
                 } else {
                     msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red';
                 }
@@ -1757,6 +1969,16 @@
             } finally {
                 btn.disabled = false;
             }
+        }
+
+        function descartarPreNomina() {
+            preNominaActual = null;
+            document.getElementById('sec-pre-nomina').style.display = 'none';
+            document.getElementById('msg-nomina').innerText = '';
+        }
+
+        async function generarNomina() {
+            await calcularPreNomina();
         }
 
         async function listarNominas() {

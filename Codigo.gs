@@ -65,6 +65,12 @@ function doPost(e) {
       respuesta = guardarConfigNomina(data);
       break;
     // --- Nómina ---
+    case 'calcular_pre_nomina':
+      respuesta = calcularPreNomina(data);
+      break;
+    case 'confirmar_nomina':
+      respuesta = confirmarNomina(data);
+      break;
     case 'generar_nomina':
       respuesta = generarNomina(data);
       break;
@@ -655,11 +661,9 @@ function calcularHorasJornada(horaEntrada, horaSalida, horaComidaIn, horaComidaO
   };
 }
 
-// ==================== GENERAR NÓMINA ====================
-function generarNomina(data) {
+// ==================== MOTOR DE CÁLCULO DE NÓMINA (COMPARTIDO) ====================
+function calcularNominaInterna(data) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheetNominas = obtenerHojaNominas();
-  const sheetDetalle = obtenerHojaDetalleNomina();
 
   const configResult = obtenerConfigNomina();
   if (!configResult.exito) return { exito: false, mensaje: 'Error al obtener configuración de nómina' };
@@ -670,21 +674,17 @@ function generarNomina(data) {
   if (!fechaInicioObj || !fechaFinObj) return { exito: false, mensaje: 'Fechas de período inválidas' };
   if (fechaFinObj < fechaInicioObj) return { exito: false, mensaje: 'La fecha de fin debe ser posterior a la de inicio' };
 
-  // Construir Set de feriados (nacionales + adicionales enviados desde el frontend)
   const feriadosSet = new Set(Array.isArray(data.feriados) ? data.feriados : []);
 
-  // Obtener empleados
   const empResult = listarEmpleados();
   if (!empResult.exito) return { exito: false, mensaje: 'Error al obtener empleados' };
 
-  // Obtener mapa de turnos
   const turnosResult = listarTurnos();
   const turnosMap = {};
   if (turnosResult.exito) {
     turnosResult.turnos.forEach(function(t) { turnosMap[t.id] = t; });
   }
 
-  // Construir índice de asistencias { 'usuario_dd/MM/yyyy': { horaEntrada, horaComidaIn, horaComidaOut, horaSalida } }
   const asistIndex = {};
   const sheetAsist = ss.getSheetByName('Asistencias');
   if (sheetAsist) {
@@ -703,14 +703,13 @@ function generarNomina(data) {
     }
   }
 
-  const idNomina = 'NOM-' + Utilities.formatDate(new Date(), 'America/Caracas', 'yyyyMMddHHmmss');
   let totalBruto = 0;
   let totalEmpleados = 0;
   const alertas = [];
+  const detalles = [];
 
   for (let ei = 0; ei < empResult.empleados.length; ei++) {
     const emp = empResult.empleados[ei];
-    // Solo empleados con turno asignado
     if (!emp.turnoId || !turnosMap[emp.turnoId]) continue;
 
     const turno = turnosMap[emp.turnoId];
@@ -734,12 +733,11 @@ function generarNomina(data) {
 
     const currentDate = new Date(fechaInicioObj.getTime());
     while (currentDate <= fechaFinObj) {
-      const diaSemana = currentDate.getDay(); // 0=Dom … 6=Sáb
+      const diaSemana = currentDate.getDay();
       const fechaStr = pad2(currentDate.getDate()) + '/' + pad2(currentDate.getMonth() + 1) + '/' + currentDate.getFullYear();
       const esFeriado = feriadosSet.has(fechaStr);
       const esDiaLaboral = diasLaborablesTurno.indexOf(diaSemana) !== -1;
 
-      // Contabilizar horas extra semanales (cada 7 días)
       diasSemana++;
       if (diasSemana % 7 === 0) {
         if (acumExtSemana > 10) {
@@ -777,7 +775,6 @@ function generarNomina(data) {
       currentDate.setDate(currentDate.getDate() + 1);
     }
 
-    // Cálculo de montos según LOTTT
     const montoOrd = redondear2(totalHorasOrd * tarifaHora);
     const montoBono = redondear2(totalHorasNoctOrd * tarifaHora * parseFloat(config.recargoBonoNocturno));
     const montoExtD = redondear2(totalHorasExtD * tarifaHora * parseFloat(config.recargoExtraDiurno));
@@ -789,15 +786,104 @@ function generarNomina(data) {
     totalBruto = redondear2(totalBruto + totalNeto);
     totalEmpleados++;
 
-    const idDetalle = 'DET-' + Date.now() + '-' + Math.floor(Math.random() * 9999) + '-' + emp.usuario;
+    detalles.push({
+      usuario: emp.usuario,
+      nombre: emp.nombre,
+      turnoNombre: turno.nombre,
+      diasLaborables: diasLaborables,
+      diasTrabajados: diasTrabajados,
+      inasistencias: inasistencias,
+      horasOrdinarias: redondear2(totalHorasOrd),
+      horasNoctOrdinarias: redondear2(totalHorasNoctOrd),
+      minutosRetardo: totalMinRetardo,
+      horasExtDiurnas: redondear2(totalHorasExtD),
+      horasExtNocturnas: redondear2(totalHorasExtN),
+      horasFeriado: redondear2(totalHorasFer),
+      salarioBase: salarioBase,
+      tipoSalario: tipoSalario,
+      montoOrdinario: montoOrd,
+      montoBonoNocturno: montoBono,
+      montoExtDiurno: montoExtD,
+      montoExtNocturno: montoExtN,
+      montoFeriado: montoFer,
+      bonificaciones: 0,
+      deducciones: 0,
+      deducRetardos: deducRet,
+      totalNeto: totalNeto,
+      observaciones: ''
+    });
+  }
+
+  return {
+    exito: true,
+    periodo: data.periodo,
+    fechaInicio: data.fechaInicio,
+    fechaFin: data.fechaFin,
+    feriados: Array.isArray(data.feriados) ? data.feriados : [],
+    config: config,
+    totalEmpleados: totalEmpleados,
+    totalBruto: totalBruto,
+    alertas: alertas,
+    detalles: detalles
+  };
+}
+
+// ==================== PRE-NÓMINA (SOLO CÁLCULO SIN PERSISTIR) ====================
+function calcularPreNomina(data) {
+  return calcularNominaInterna(data);
+}
+
+// ==================== CONFIRMAR Y PERSISTIR NÓMINA ====================
+function confirmarNomina(data) {
+  if (!Array.isArray(data.detalles) || data.detalles.length === 0) {
+    return { exito: false, mensaje: 'No hay empleados en la pre-nómina para procesar' };
+  }
+  const sheetNominas = obtenerHojaNominas();
+  const sheetDetalle = obtenerHojaDetalleNomina();
+  const configResult = obtenerConfigNomina();
+  if (!configResult.exito) return { exito: false, mensaje: 'Error al obtener configuración de nómina' };
+  const config = configResult.config;
+
+  const idNomina = 'NOM-' + Utilities.formatDate(new Date(), 'America/Caracas', 'yyyyMMddHHmmss');
+  let totalBruto = 0;
+  let totalEmpleados = 0;
+  const horasJornadaNormal = parseFloat(config.horasJornadaNormal) || 8;
+
+  for (let i = 0; i < data.detalles.length; i++) {
+    const d = data.detalles[i];
+    const salarioBase = parseFloat(d.salarioBase) || 0;
+    const tipoSalario = d.tipoSalario || 'hora';
+    const tarifaHora = tipoSalario === 'jornada' ? (salarioBase / horasJornadaNormal) : salarioBase;
+
+    const hOrd = parseFloat(d.horasOrdinarias) || 0;
+    const hNoctOrd = parseFloat(d.horasNoctOrdinarias) || 0;
+    const minRet = parseInt(d.minutosRetardo) || 0;
+    const hExtD = parseFloat(d.horasExtDiurnas) || 0;
+    const hExtN = parseFloat(d.horasExtNocturnas) || 0;
+    const hFer = parseFloat(d.horasFeriado) || 0;
+    const bonif = parseFloat(d.bonificaciones) || 0;
+    const deduc = parseFloat(d.deducciones) || 0;
+
+    const montoOrd = redondear2(hOrd * tarifaHora);
+    const montoBono = redondear2(hNoctOrd * tarifaHora * parseFloat(config.recargoBonoNocturno));
+    const montoExtD = redondear2(hExtD * tarifaHora * parseFloat(config.recargoExtraDiurno));
+    const montoExtN = redondear2(hExtN * tarifaHora * parseFloat(config.recargoExtraNocturno));
+    const montoFer = redondear2(hFer * tarifaHora * parseFloat(config.recargoFeriado));
+    const deducRet = redondear2(minRet * (tarifaHora / 60) * parseFloat(config.factorDeducRetardo));
+    const totalNeto = redondear2(montoOrd + montoBono + montoExtD + montoExtN + montoFer + bonif - deduc - deducRet);
+
+    totalBruto = redondear2(totalBruto + totalNeto);
+    totalEmpleados++;
+
+    const idDetalle = 'DET-' + Date.now() + '-' + Math.floor(Math.random() * 9999) + '-' + d.usuario;
     sheetDetalle.appendRow([
-      idDetalle, idNomina, emp.usuario, emp.nombre, turno.nombre,
-      diasLaborables, diasTrabajados, inasistencias,
-      redondear2(totalHorasOrd), redondear2(totalHorasNoctOrd), totalMinRetardo,
-      redondear2(totalHorasExtD), redondear2(totalHorasExtN), redondear2(totalHorasFer),
+      idDetalle, idNomina, d.usuario, d.nombre, d.turnoNombre,
+      parseInt(d.diasLaborables) || 0, parseInt(d.diasTrabajados) || 0, parseInt(d.inasistencias) || 0,
+      redondear2(hOrd), redondear2(hNoctOrd), minRet,
+      redondear2(hExtD), redondear2(hExtN), redondear2(hFer),
       salarioBase, tipoSalario,
       montoOrd, montoBono, montoExtD, montoExtN, montoFer,
-      0, 0, deducRet, totalNeto, ''
+      bonif, deduc, deducRet, totalNeto, d.observaciones || ''
     ]);
   }
 
@@ -808,7 +894,23 @@ function generarNomina(data) {
     totalEmpleados, totalBruto, 'procesada', data.admin || ''
   ]);
 
-  return { exito: true, idNomina: idNomina, totalEmpleados: totalEmpleados, totalBruto: totalBruto, alertas: alertas };
+  return { exito: true, idNomina: idNomina, totalEmpleados: totalEmpleados, totalBruto: totalBruto };
+}
+
+// ==================== GENERAR NÓMINA DIRECTA ====================
+function generarNomina(data) {
+  const calc = calcularNominaInterna(data);
+  if (!calc.exito) return calc;
+  const res = confirmarNomina({
+    periodo: calc.periodo,
+    fechaInicio: calc.fechaInicio,
+    fechaFin: calc.fechaFin,
+    feriados: calc.feriados,
+    admin: data.admin || '',
+    detalles: calc.detalles
+  });
+  if (res.exito) res.alertas = calc.alertas;
+  return res;
 }
 
 // ==================== LISTAR / DETALLE / EDITAR / ELIMINAR NÓMINAS ====================
@@ -1056,5 +1158,4 @@ function guardarFoto(base64, nombre) {
   } catch (error) {
     return 'Error: ' + error.message;
   }
-} }
 }
