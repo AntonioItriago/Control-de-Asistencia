@@ -426,8 +426,11 @@
             <div class="modal-content">
                 <h3>✏️ Editar Empleado</h3>
                 <div class="info-box" style="background: #fff3cd; font-size: 13px;">Editando: <strong id="editar-nombre-display"></strong> (<span id="editar-usuario-display"></span>)<br><span id="editar-cedula-display" style="font-size:12px;color:#666;"></span></div>
-                <div class="form-group"><label>Área:</label><input type="text" id="editar-area" placeholder="Ventas"></div>
-                <div class="form-group"><label>Cargo:</label><input type="text" id="editar-cargo" placeholder="Vendedor"></div>
+                <div class="grid-2">
+                    <div class="form-group"><label>Área:</label><input type="text" id="editar-area" placeholder="Ventas"></div>
+                    <div class="form-group"><label>Cargo:</label><input type="text" id="editar-cargo" placeholder="Vendedor"></div>
+                </div>
+                <div class="form-group"><label>👤 Perfil:</label><select id="editar-perfil"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></div>
                 <div class="grid-2">
                     <div class="form-group"><label>📱 Celular:</label><input type="tel" id="editar-celular" placeholder="0414-1234567"></div>
                     <div class="form-group"><label>📧 Correo:</label><input type="email" id="editar-correo" placeholder="juan@empresa.com"></div>
@@ -1085,6 +1088,7 @@
             document.getElementById('editar-cedula-display').innerText = emp.cedula ? ('Cédula: ' + emp.cedula + ' (no editable)') : '';
             document.getElementById('editar-area').value = emp.area || '';
             document.getElementById('editar-cargo').value = emp.cargo || '';
+            document.getElementById('editar-perfil').value = (String(emp.perfil || 'usuario').toLowerCase().trim() === 'admin' || String(emp.perfil || '').toLowerCase().trim() === 'administrador') ? 'admin' : 'usuario';
             document.getElementById('editar-celular').value = emp.celular || '';
             document.getElementById('editar-correo').value = emp.correo || '';
             document.getElementById('editar-salarioBase').value = emp.salarioBase || 0;
@@ -1100,6 +1104,7 @@
         async function guardarEdicionEmpleado() {
             var area = document.getElementById('editar-area').value.trim();
             var cargo = document.getElementById('editar-cargo').value.trim();
+            var perfil = document.getElementById('editar-perfil').value;
             var celular = document.getElementById('editar-celular').value.trim();
             var correo = document.getElementById('editar-correo').value.trim();
             var salarioBase = parseFloat(document.getElementById('editar-salarioBase').value) || 0;
@@ -1113,7 +1118,7 @@
             try {
                 var data = await llamarAppsScript({
                     accion: 'editar_empleado', usuario: empleadoEditando,
-                    area: area, cargo: cargo, celular: celular, correo: correo,
+                    area: area, cargo: cargo, perfil: perfil, celular: celular, correo: correo,
                     salarioBase: salarioBase, tipoSalario: tipoSalario, turnoId: turnoId
                 });
                 if (data.exito) {
