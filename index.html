@@ -1810,7 +1810,7 @@
                     msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red';
                 }
             } catch (e) {
-                msg.innerText = '❌ Error de conexión'; msg.style.color = 'red';
+                msg.innerText = '❌ Error de conexión: ' + (e && e.message ? e.message : 'sin respuesta del servidor'); msg.style.color = 'red';
             } finally {
                 btn.disabled = false;
                 if (btnRe) btnRe.disabled = false;
@@ -1965,7 +1965,7 @@
                     msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red';
                 }
             } catch (e) {
-                msg.innerText = '❌ Error de conexión'; msg.style.color = 'red';
+                msg.innerText = '❌ Error de conexión: ' + (e && e.message ? e.message : 'sin respuesta del servidor'); msg.style.color = 'red';
             } finally {
                 btn.disabled = false;
             }

@@ -9,7 +9,8 @@ function doPost(e) {
 
   let respuesta = {};
 
-  switch (data.accion) {
+  try {
+    switch (data.accion) {
     // --- Existentes ---
     case 'login':
       respuesta = procesarLogin(data.usuario, data.password);
@@ -91,6 +92,9 @@ function doPost(e) {
       break;
     default:
       respuesta = { exito: false, mensaje: "Acción no reconocida: " + data.accion };
+    }
+  } catch (err) {
+    respuesta = { exito: false, mensaje: "Error en servidor (" + data.accion + "): " + err.message };
   }
 
   return ContentService.createTextOutput(JSON.stringify(respuesta))
@@ -439,8 +443,8 @@ function listarTurnos() {
       turnos.push({
         id: String(datos[i][0]).trim(),
         nombre: String(datos[i][1]).trim(),
-        horaEntrada: String(datos[i][2]).trim(),
-        horaSalida: String(datos[i][3]).trim(),
+        horaEntrada: (datos[i][2] instanceof Date ? formatearHora(datos[i][2]).slice(0, 5) : String(datos[i][2]).trim()),
+        horaSalida: (datos[i][3] instanceof Date ? formatearHora(datos[i][3]).slice(0, 5) : String(datos[i][3]).trim()),
         toleranciaMinutos: parseInt(datos[i][4]) || 0,
         diasLaborables: String(datos[i][5]).trim(),
         descripcion: String(datos[i][6] || '').trim()
@@ -503,8 +507,8 @@ function obtenerConfigNomina() {
       recargoExtraNocturno: parseFloat(datos[1]) || 1.80,
       recargoBonoNocturno: parseFloat(datos[2]) || 0.30,
       recargoFeriado: parseFloat(datos[3]) || 2.00,
-      horaInicioNoche: String(datos[4] || '19:00').trim(),
-      horaFinNoche: String(datos[5] || '05:00').trim(),
+      horaInicioNoche: (datos[4] instanceof Date ? formatearHora(datos[4]).slice(0, 5) : String(datos[4] || '19:00').trim()),
+      horaFinNoche: (datos[5] instanceof Date ? formatearHora(datos[5]).slice(0, 5) : String(datos[5] || '05:00').trim()),
       horasJornadaNormal: isNaN(parseFloat(datos[6])) ? 8 : parseFloat(datos[6]),
       factorDeducRetardo: isNaN(parseFloat(datos[7])) ? 1.0 : parseFloat(datos[7]),
       moneda: String(datos[8] || 'Bs.').trim()
