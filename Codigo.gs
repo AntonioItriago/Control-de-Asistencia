@@ -552,14 +552,21 @@ function obtenerHojaDetalleNomina() {
 }
 
 // ==================== HELPERS DE TIEMPO Y CÁLCULO ====================
-// Parsear "dd/MM/yyyy" o "yyyy-MM-dd" a Date
+// Parsear "dd/MM/yyyy", "yyyy-MM-dd" o string Date a Date
+function esFechaGS(v) {
+  return Boolean(v && (v instanceof Date || Object.prototype.toString.call(v) === '[object Date]' || typeof v.getTime === 'function'));
+}
+
 function parsearFechaGS(fechaStr) {
   if (!fechaStr) return null;
+  if (esFechaGS(fechaStr)) return fechaStr;
   const s = String(fechaStr).trim();
   const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m) return new Date(parseInt(m[3]), parseInt(m[2]) - 1, parseInt(m[1]));
   const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (m2) return new Date(parseInt(m2[1]), parseInt(m2[2]) - 1, parseInt(m2[3]));
+  const f = new Date(s);
+  if (!isNaN(f.getTime())) return f;
   return null;
 }
 
@@ -1121,8 +1128,8 @@ function obtenerUltimaNominaEmpleado(usuario) {
 // ==================== AUXILIARES ====================
 function formatearFecha(valor) {
   if (!valor) return '';
-  if (valor instanceof Date) {
-    const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'America/Caracas';
+  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'America/Caracas';
+  if (esFechaGS(valor)) {
     return Utilities.formatDate(valor, tz, 'dd/MM/yyyy');
   }
   const d = parsearFechaGS(valor);
@@ -1132,8 +1139,12 @@ function formatearFecha(valor) {
 
 function formatearHora(valor) {
   if (!valor) return '';
-  if (valor instanceof Date) return Utilities.formatDate(valor, 'America/Caracas', 'HH:mm:ss');
-  return String(valor).trim();
+  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'America/Caracas';
+  if (esFechaGS(valor)) return Utilities.formatDate(valor, tz, 'HH:mm:ss');
+  const s = String(valor).trim();
+  const m = s.match(/(\d{2}:\d{2}:\d{2})/);
+  if (m && s.indexOf('GMT') !== -1) return m[1];
+  return s;
 }
 
 function calcularTiempos(fila, sheet) {
