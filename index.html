@@ -100,49 +100,22 @@
         .login-slogan { text-align: center; font-style: italic; color: #666; margin-bottom: 10px; font-size: 14px; min-height: 20px; }
         .login-direccion { text-align: center; color: #888; font-size: 12px; margin-bottom: 15px; padding: 0 10px; }
         .login-direccion::before { content: '📍 '; }
-        /* ===== NAVEGACIÓN ADMIN ===== */
         .nav-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 3px solid #007bff; margin-bottom: 25px; padding-bottom: 0; }
         .nav-tab { padding: 10px 15px; cursor: pointer; border-radius: 8px 8px 0 0; font-weight: 600; font-size: 13px; color: #555; background: #f0f4f8; border: 1px solid #dee2e6; border-bottom: none; transition: all 0.2s; user-select: none; }
         .nav-tab:hover { background: #e2eeff; color: #007bff; }
         .nav-tab.activa { background: #007bff; color: white; border-color: #007bff; }
         .seccion-admin { display: none; }
         .seccion-admin.activa { display: block; }
-        /* ===== BADGES ===== */
-        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; }
-        .badge-success { background: #d4edda; color: #155724; }
-        .badge-warning { background: #fff3cd; color: #856404; }
-        .badge-danger { background: #f8d7da; color: #721c24; }
-        /* ===== TABLA SCROLL ===== */
         .tabla-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        /* ===== MONEDA ===== */
-        .monto { font-family: 'Courier New', monospace; text-align: right; white-space: nowrap; }
-        /* ===== ACORDEÓN CONFIG ===== */
-        .acordeon-header { background: #f0f4f8; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: #333; margin-bottom: 5px; transition: background 0.2s; }
-        .acordeon-header:hover { background: #e2eeff; }
-        .acordeon-body { display: none; border: 1px solid #ddd; border-top: none; border-radius: 0 0 8px 8px; padding: 15px; margin-bottom: 15px; }
-        .acordeon-body.abierto { display: block; }
-        /* ===== ALERTAS LOTTT ===== */
-        .alerta-lottt { background: #fff3cd; border-left: 4px solid #ffc107; padding: 10px 14px; border-radius: 6px; margin: 5px 0; font-size: 13px; color: #856404; }
-        /* ===== GRID 3 ===== */
-        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; }
-        /* ===== TABLA NÓMINA ===== */
-        .tabla-nomina th { font-size: 12px; padding: 8px 6px; }
-        .tabla-nomina td { font-size: 12px; padding: 7px 6px; }
-        /* ===== CHECKBOXES DÍAS ===== */
         .dias-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
         .dia-check { display: flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid #ddd; border-radius: 20px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
         .dia-check:hover { border-color: #007bff; background: #e7f1ff; }
         .dia-check input { accent-color: #007bff; }
-        /* ===== RESUMEN PAGO EMPLEADO ===== */
-        .resumen-pago { background: linear-gradient(135deg, #1a4a7a 0%, #0d6efd 100%); color: white; padding: 20px; border-radius: 10px; margin-top: 10px; }
-        .resumen-pago .total-neto { font-size: 26px; font-weight: 700; text-align: center; margin: 10px 0; }
-        .resumen-pago .fila-dato { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.15); font-size: 13px; }
-        .resumen-pago .fila-dato:last-child { border-bottom: none; }
-        /* ===== PRINT RECIBO ===== */
-        @media print {
-          body > * { display: none !important; }
-          #recibo-print-window { display: block !important; }
-        }
+        .barra-acciones-personal { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+        .barra-acciones-personal button { width: auto; margin-top: 0; padding: 10px 16px; font-size: 14px; }
+        .reporte-box { background: #f8fbff; border: 2px solid #007bff; border-radius: 10px; padding: 16px; margin-top: 15px; }
+        .reporte-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .reporte-acciones button { width: auto; margin-top: 0; padding: 9px 15px; font-size: 13px; }
     </style>
 </head>
 <body>
@@ -189,9 +162,6 @@
             <h3>📊 Mi Registro de Hoy</h3>
             <button onclick="cargarMiRegistro()">🔄 Ver mi registro de hoy</button>
             <div id="mi-registro-hoy"><p class="loading">Aún no has consultado tu registro</p></div>
-            <h3>💰 Mi Último Resumen de Pago</h3>
-            <button onclick="cargarUltimaNominaEmpleado()" class="btn-info">🔄 Ver mi último resumen de pago</button>
-            <div id="mi-ultima-nomina"><p class="loading">Haz clic para cargar tu último resumen de pago</p></div>
             <button class="btn-secondary" onclick="cerrarSesion()" style="margin-top: 20px;">Cerrar Sesión</button>
             <p id="msg-user" class="exito"></p>
         </div>
@@ -224,7 +194,6 @@
                 <div class="nav-tab activa" id="tab-empleados" onclick="navegarSeccion('sec-empleados')">👥 Empleados</div>
                 <div class="nav-tab" id="tab-asistencias" onclick="navegarSeccion('sec-asistencias')">📊 Asistencias</div>
                 <div class="nav-tab" id="tab-turnos" onclick="navegarSeccion('sec-turnos')">🕐 Turnos</div>
-                <div class="nav-tab" id="tab-nomina" onclick="navegarSeccion('sec-nomina')">📋 Nómina</div>
                 <div class="nav-tab" id="tab-empresa" onclick="navegarSeccion('sec-empresa')">🏢 Empresa</div>
             </div>
 
@@ -243,16 +212,30 @@
                     <div class="form-group"><label>📧 Correo:</label><input type="email" id="emp-correo" placeholder="juan@empresa.com" autocomplete="off"></div>
                     <div class="form-group"><label>📅 Fecha de Ingreso:</label><input type="date" id="emp-fechaIngreso"></div>
                 </div>
-                <div class="grid-3">
-                    <div class="form-group"><label>💰 Salario Base:</label><input type="number" step="0.01" min="0" id="emp-salarioBase" placeholder="0,00"></div>
-                    <div class="form-group"><label>Tipo de Salario:</label><select id="emp-tipoSalario"><option value="hora">Por Hora</option><option value="jornada">Por Jornada</option></select></div>
-                    <div class="form-group"><label>🕐 Turno Asignado:</label><select id="emp-turnoId"><option value="">-- Sin turno --</option></select></div>
+                <div class="form-group">
+                    <label>🕐 Turno Asignado:</label>
+                    <select id="emp-turnoId"><option value="">-- Sin turno --</option></select>
                 </div>
                 <button class="btn-success" onclick="crearEmpleado()">💾 Guardar Empleado</button>
                 <p id="msg-crear" class="exito"></p>
+
                 <h3>📋 Lista de Empleados</h3>
-                <button onclick="cargarEmpleados()">🔄 Actualizar Lista</button>
+                <div class="barra-acciones-personal">
+                    <button onclick="cargarEmpleados()">🔄 Actualizar Lista</button>
+                    <button class="btn-info" onclick="abrirModalReportePersonal()">📅 Emitir Listado por Fechas</button>
+                </div>
                 <div id="tabla-empleados"><p class="loading">Haz clic en "Actualizar Lista" para cargar</p></div>
+
+                <div id="sec-reporte-personal" class="reporte-box" style="display:none;">
+                    <h3 style="margin-top:0;">📅 Listado de Fechas Trabajadas y Horas Extras</h3>
+                    <div id="resumen-reporte-personal" class="info-box" style="font-size:14px; text-align:left;"></div>
+                    <div class="reporte-acciones">
+                        <button class="btn-success" onclick="exportarReportePersonalCSV()">📥 Descargar CSV</button>
+                        <button class="btn-info" onclick="imprimirReportePersonal()">🖨️ Imprimir</button>
+                        <button class="btn-secondary" onclick="document.getElementById('sec-reporte-personal').style.display='none'">✖ Cerrar</button>
+                    </div>
+                    <div class="tabla-scroll" id="tabla-reporte-personal"></div>
+                </div>
             </div>
 
             <!-- ===== SECCIÓN ASISTENCIAS ===== -->
@@ -310,70 +293,6 @@
                 <div id="tabla-turnos"><p class="loading">Haz clic en "Actualizar Lista" para cargar</p></div>
             </div>
 
-            <!-- ===== SECCIÓN NÓMINA ===== -->
-            <div id="sec-nomina" class="seccion-admin">
-                <!-- Configuración acordeón -->
-                <div class="acordeon-header" onclick="toggleAcordeon('config-nomina-body')">⚙️ Configuración de Nómina (LOTTT) <span id="arrow-config">▸</span></div>
-                <div class="acordeon-body" id="config-nomina-body">
-                    <div class="alerta-seguridad" style="margin-bottom:12px;">📖 Valores por defecto según LOTTT 2012. Art.117: Bono nocturno mín. 30%. Art.118: Hora extra mín. 50%. Jornada nocturna: 19:00–05:00.</div>
-                    <div class="grid-3">
-                        <div class="form-group"><label>Factor H. Extra Diurna (Art.118):</label><input type="number" step="0.01" id="cfg-recargoExtD" placeholder="1.50"><small style="color:#666">×1.50 = +50%</small></div>
-                        <div class="form-group"><label>Factor H. Extra Nocturna (Art.118+117):</label><input type="number" step="0.01" id="cfg-recargoExtN" placeholder="1.80"><small style="color:#666">×1.80 = +80% acum.</small></div>
-                        <div class="form-group"><label>Factor Bono Nocturno (Art.117):</label><input type="number" step="0.01" id="cfg-recargoBono" placeholder="0.30"><small style="color:#666">+30% sobre h. noct. ordinarias</small></div>
-                        <div class="form-group"><label>Factor Horas Feriado (Art.184):</label><input type="number" step="0.01" id="cfg-recargoFer" placeholder="2.00"><small style="color:#666">×2.00 = doble</small></div>
-                        <div class="form-group"><label>Inicio Jornada Nocturna:</label><input type="time" id="cfg-inicioNoche" value="19:00"></div>
-                        <div class="form-group"><label>Fin Jornada Nocturna:</label><input type="time" id="cfg-finNoche" value="05:00"></div>
-                        <div class="form-group"><label>Horas Jornada Normal:</label><input type="number" step="0.5" id="cfg-horasJornada" placeholder="8"></div>
-                        <div class="form-group"><label>Factor Descuento/Min Retardo:</label><input type="number" step="0.01" min="0" id="cfg-factorRetardo" placeholder="1.00"><small style="color:#666">0 = sin descuento</small></div>
-                        <div class="form-group"><label>Símbolo de Moneda:</label><input type="text" id="cfg-moneda" placeholder="Bs." maxlength="10"></div>
-                    </div>
-                    <button class="btn-success" onclick="guardarConfigNomina()">💾 Guardar Configuración</button>
-                    <p id="msg-config-nomina" class="exito"></p>
-                </div>
-
-                <!-- Generar Nómina -->
-                <h3>📋 Generar Nueva Nómina</h3>
-                <div class="grid-2">
-                    <div class="form-group"><label>Período:</label><select id="nom-periodo"><option value="semanal">Semanal</option><option value="quincenal" selected>Quincenal</option><option value="mensual">Mensual</option></select></div>
-                    <div class="form-group"></div>
-                    <div class="form-group"><label>📅 Fecha Inicio:</label><input type="date" id="nom-inicio" onchange="detectarFeriados()"></div>
-                    <div class="form-group"><label>📅 Fecha Fin:</label><input type="date" id="nom-fin" onchange="detectarFeriados()"></div>
-                </div>
-                <div id="feriados-detectados" style="margin-bottom:12px;"></div>
-                <div class="form-group">
-                    <label>📅 Feriados regionales adicionales (dd/mm/aaaa separados por coma):</label>
-                    <input type="text" id="nom-feriados-extra" placeholder="26/12/2024, 27/12/2024">
-                </div>
-                <button class="btn-info" onclick="calcularPreNomina()" id="btn-generar-nomina">🔍 Calcular Pre-Nómina</button>
-                <p id="msg-nomina" class="exito"></p>
-                <div id="alertas-nomina"></div>
-
-                <!-- Pre-Nómina (Borrador editable antes de procesar) -->
-                <div id="sec-pre-nomina" style="display:none; background:#f8fbff; border:2px solid #007bff; border-radius:10px; padding:16px; margin-top:15px;">
-                    <h3 style="margin-top:0;">📝 Pre-Nómina — Revisión y Ajustes</h3>
-                    <div id="resumen-pre-nomina" class="info-box" style="font-size:14px; text-align:left;"></div>
-                    <div id="alertas-pre-nomina"></div>
-                    <div class="tabla-scroll" id="tabla-pre-nomina"></div>
-                    <div class="grid-3" style="margin-top:15px;">
-                        <button class="btn-warning" onclick="calcularPreNomina()" id="btn-reprocesar-prenomina">🔄 Volver a Procesar Pre-Nómina</button>
-                        <button class="btn-success" onclick="confirmarPreNomina()" id="btn-confirmar-nomina">✅ Confirmar y Procesar Nómina</button>
-                        <button class="btn-secondary" onclick="descartarPreNomina()">❌ Descartar Borrador</button>
-                    </div>
-                </div>
-
-                <!-- Lista de nóminas -->
-                <h3>📂 Nóminas Procesadas</h3>
-                <button onclick="listarNominas()">🔄 Actualizar Lista</button>
-                <div id="tabla-nominas"><p class="loading">Haz clic en "Actualizar Lista" para cargar</p></div>
-
-                <!-- Detalle nómina -->
-                <div id="sec-detalle-nomina" style="display:none;">
-                    <h3>📄 Detalle: <span id="titulo-detalle-nomina"></span></h3>
-                    <button onclick="document.getElementById('sec-detalle-nomina').style.display='none'" class="btn-secondary" style="margin-bottom:10px;">◀ Volver a lista</button>
-                    <div class="tabla-scroll" id="tabla-detalle-nomina"></div>
-                </div>
-            </div>
-
             <!-- ===== SECCIÓN EMPRESA ===== -->
             <div id="sec-empresa" class="seccion-admin">
                 <h3>🏢 Datos de la Empresa</h3>
@@ -401,6 +320,27 @@
             </div>
 
             <button class="btn-secondary" onclick="cerrarSesion()" style="margin-top: 25px;">Cerrar Sesión</button>
+        </div>
+
+        <!-- MODAL REPORTE PERSONAL POR FECHAS -->
+        <div id="modal-reporte-personal" class="modal">
+            <div class="modal-content" style="text-align:left;">
+                <h3>📅 Emitir Listado del Personal por Fechas</h3>
+                <p style="font-size:13px;color:#666;margin-bottom:12px;">Selecciona el rango de fechas para consultar las fechas trabajadas, horas trabajadas y horas extras registradas de cada empleado.</p>
+                <div class="form-group">
+                    <label>📅 Fecha Inicio:</label>
+                    <input type="date" id="rep-fecha-inicio">
+                </div>
+                <div class="form-group">
+                    <label>📅 Fecha Fin:</label>
+                    <input type="date" id="rep-fecha-fin">
+                </div>
+                <p id="msg-reporte-personal" class="error"></p>
+                <div class="modal-buttons">
+                    <button onclick="generarReportePersonal()" class="btn-success" id="btn-generar-reporte-personal">📊 Generar Listado</button>
+                    <button onclick="cerrarModalReportePersonal()" class="btn-secondary">❌ Cancelar</button>
+                </div>
+            </div>
         </div>
 
         <!-- MODAL CAMBIAR CONTRASEÑA ADMIN -->
@@ -448,10 +388,6 @@
                     <div class="form-group"><label>📱 Celular:</label><input type="tel" id="editar-celular" placeholder="0414-1234567"></div>
                     <div class="form-group"><label>📧 Correo:</label><input type="email" id="editar-correo" placeholder="juan@empresa.com"></div>
                 </div>
-                <div class="grid-2">
-                    <div class="form-group"><label>💰 Salario Base:</label><input type="number" step="0.01" min="0" id="editar-salarioBase" placeholder="0,00"></div>
-                    <div class="form-group"><label>Tipo Salario:</label><select id="editar-tipoSalario"><option value="hora">Por Hora</option><option value="jornada">Por Jornada</option></select></div>
-                </div>
                 <div class="form-group"><label>🕐 Turno Asignado:</label><select id="editar-turnoId"><option value="">-- Sin turno --</option></select></div>
                 <p id="msg-editar" class="error"></p>
                 <div class="modal-buttons">
@@ -489,55 +425,6 @@
                 <div class="modal-buttons">
                     <button onclick="guardarEdicionTurno()" class="btn-success">💾 Guardar</button>
                     <button onclick="cerrarModalEditarTurno()" class="btn-secondary">❌ Cancelar</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- MODAL AJUSTE LÍNEA NÓMINA -->
-        <div id="modal-ajuste-linea" class="modal">
-            <div class="modal-content">
-                <h3>📝 Ajuste Manual de Nómina</h3>
-                <div class="info-box" style="background:#e7f1ff;font-size:13px;">Empleado: <strong id="ajuste-nombre-display"></strong></div>
-                <input type="hidden" id="ajuste-idDetalle">
-                <input type="hidden" id="ajuste-idNomina">
-                <div class="grid-2">
-                    <div class="form-group"><label>➕ Bonificaciones:</label><input type="number" step="0.01" min="0" id="ajuste-bonificaciones" value="0"></div>
-                    <div class="form-group"><label>➖ Deducciones:</label><input type="number" step="0.01" min="0" id="ajuste-deducciones" value="0"></div>
-                </div>
-                <div class="form-group"><label>💬 Observaciones:</label><textarea id="ajuste-observaciones" style="min-height:70px;" placeholder="Motivo del bono o deducción"></textarea></div>
-                <p id="msg-ajuste-linea" class="error"></p>
-                <div class="modal-buttons">
-                    <button onclick="guardarAjusteLinea()" class="btn-success">💾 Aplicar Ajuste</button>
-                    <button onclick="cerrarModalAjusteLinea()" class="btn-secondary">❌ Cancelar</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- MODAL AJUSTE PRE-NÓMINA -->
-        <div id="modal-ajuste-prenomina" class="modal">
-            <div class="modal-content" style="max-width:520px; text-align:left;">
-                <h3>✏️ Ajustar Trabajador en Pre-Nómina</h3>
-                <div class="info-box" style="background:#e7f1ff;font-size:13px;">
-                    Trabajador: <strong id="pre-nombre-display"></strong><br>
-                    <span id="pre-turno-display" style="font-size:12px;color:#555;"></span>
-                </div>
-                <input type="hidden" id="pre-idx">
-                <div class="grid-2">
-                    <div class="form-group"><label>Días Trabajados:</label><input type="number" min="0" id="pre-diasTrabajados"></div>
-                    <div class="form-group"><label>Inasistencias (faltas):</label><input type="number" min="0" id="pre-inasistencias"></div>
-                    <div class="form-group"><label>Horas Ordinarias:</label><input type="number" step="0.01" min="0" id="pre-horasOrd"></div>
-                    <div class="form-group"><label>Horas Nocturnas Ord.:</label><input type="number" step="0.01" min="0" id="pre-horasNoctOrd"></div>
-                    <div class="form-group"><label>Minutos de Retardo:</label><input type="number" min="0" id="pre-minRetardo"></div>
-                    <div class="form-group"><label>Horas Extra Diurnas:</label><input type="number" step="0.01" min="0" id="pre-horasExtD"></div>
-                    <div class="form-group"><label>Horas Extra Nocturnas:</label><input type="number" step="0.01" min="0" id="pre-horasExtN"></div>
-                    <div class="form-group"><label>Horas en Feriado:</label><input type="number" step="0.01" min="0" id="pre-horasFer"></div>
-                    <div class="form-group"><label>➕ Bonificaciones:</label><input type="number" step="0.01" min="0" id="pre-bonificaciones"></div>
-                    <div class="form-group"><label>➖ Deducciones manuales:</label><input type="number" step="0.01" min="0" id="pre-deducciones"></div>
-                </div>
-                <div class="form-group"><label>💬 Observaciones:</label><textarea id="pre-observaciones" style="min-height:60px;" placeholder="Motivo del ajuste (ej. reposo, hora extra autorizada, etc.)"></textarea></div>
-                <div class="modal-buttons">
-                    <button onclick="guardarAjustePreNomina()" class="btn-success">💾 Aplicar y Recalcular</button>
-                    <button onclick="cerrarModalAjustePreNomina()" class="btn-secondary">❌ Cancelar</button>
                 </div>
             </div>
         </div>
@@ -610,12 +497,10 @@
         let salidaAdminUsuario = null;
         let salidaAdminFecha = null;
         let turnosGlobal = [];
-        let monedaGlobal = 'Bs.';
-        let detallesNominaActual = [];
-        let nominaActualInfo = null;
-        let ultimaNominaEmpleadoGlobal = null;
+        let empleadosGlobal = [];
+        let reportePersonalActual = null;
 
-        // ==================== NAVEGACIÓN ADMIN Y UTILIDADES VE ====================
+        // ==================== NAVEGACIÓN ADMIN ====================
         function navegarSeccion(idSeccion) {
             document.querySelectorAll('.seccion-admin').forEach(function(s) { s.classList.remove('activa'); });
             document.querySelectorAll('.nav-tab').forEach(function(t) { t.classList.remove('activa'); });
@@ -625,34 +510,9 @@
             var tab = document.getElementById(tabId);
             if (tab) tab.classList.add('activa');
             if (idSeccion === 'sec-turnos') cargarTurnos();
-            if (idSeccion === 'sec-nomina') { cargarConfigNomina(); listarNominas(); }
             if (idSeccion === 'sec-empresa' && mapaEmpresa) {
                 setTimeout(function() { mapaEmpresa.invalidateSize(); }, 200);
             }
-        }
-        function toggleAcordeon(id) {
-            var body = document.getElementById(id);
-            var arrow = document.getElementById('arrow-config');
-            if (!body) return;
-            body.classList.toggle('abierto');
-            if (arrow) arrow.innerText = body.classList.contains('abierto') ? '▾' : '▸';
-        }
-        function formatearMonedaVE(numero, moneda) {
-            var n = parseFloat(numero);
-            if (isNaN(n)) n = 0;
-            var negativo = n < 0;
-            n = Math.abs(n);
-            var partes = n.toFixed(2).split('.');
-            var entero = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-            var decimal = partes[1];
-            var sym = moneda || monedaGlobal || 'Bs.';
-            return (negativo ? '-' : '') + entero + ',' + decimal + ' ' + sym;
-        }
-        function parsearMonedaVE(texto) {
-            if (typeof texto === 'number') return texto;
-            var limpio = String(texto || '0').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
-            var val = parseFloat(limpio);
-            return isNaN(val) ? 0 : val;
         }
         function escHtml(str) {
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -753,19 +613,15 @@
         window.addEventListener('beforeinstallprompt', function(e) {
             e.preventDefault();
             deferredPrompt = e;
-            console.log('✅ beforeinstallprompt capturado');
         });
         async function instalarApp() {
             if (deferredPrompt) {
                 deferredPrompt.prompt();
                 const choiceResult = await deferredPrompt.userChoice;
                 if (choiceResult.outcome === 'accepted') {
-                    console.log('✅ Instalación aceptada');
                     deferredPrompt = null;
                     var btn = document.getElementById('bloque-instalacion-o-slogan');
                     if (btn) btn.innerHTML = '';
-                } else {
-                    console.log('❌ Instalación cancelada');
                 }
             } else {
                 const esAndroid = /android/i.test(navigator.userAgent);
@@ -899,7 +755,6 @@
                         document.getElementById('nombre-admin').innerText = data.nombre || user;
                         document.getElementById('pantalla-admin').classList.add('activa');
                         cargarTurnosEnSelects();
-                        cargarConfigNomina();
                         setTimeout(function() { if (mapaEmpresa) mapaEmpresa.invalidateSize(); }, 300);
                     } else {
                         document.getElementById('nombre-user').innerText = data.nombre || user;
@@ -1012,8 +867,6 @@
         }
 
         // ==================== CRUD EMPLEADOS ====================
-        let empleadosGlobal = [];
-
         async function crearEmpleado() {
             var fechaIngRaw = document.getElementById('emp-fechaIngreso').value;
             var fechaIng = fechaIngRaw ? formatearFechaCliente(fechaIngRaw) : '';
@@ -1029,8 +882,6 @@
                 celular: document.getElementById('emp-celular').value.trim(),
                 correo: document.getElementById('emp-correo').value.trim(),
                 fechaIngreso: fechaIng,
-                salarioBase: parseFloat(document.getElementById('emp-salarioBase').value) || 0,
-                tipoSalario: document.getElementById('emp-tipoSalario').value,
                 turnoId: document.getElementById('emp-turnoId').value
             };
             var msg = document.getElementById('msg-crear');
@@ -1051,7 +902,6 @@
                     document.getElementById('emp-celular').value = '';
                     document.getElementById('emp-correo').value = '';
                     document.getElementById('emp-fechaIngreso').value = '';
-                    document.getElementById('emp-salarioBase').value = '';
                     document.getElementById('emp-turnoId').value = '';
                 } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
             } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
@@ -1067,7 +917,7 @@
                     empleadosGlobal = data.empleados;
                     var mapaTurnos = {};
                     turnosGlobal.forEach(function(t) { mapaTurnos[t.id] = t.nombre; });
-                    var html = '<div class="tabla-scroll"><table><thead><tr><th>Usuario</th><th>Cédula</th><th>Nombre</th><th>Área / Cargo</th><th>Salario</th><th>Turno</th><th>Celular / Correo</th><th>Perfil</th><th>Acciones</th></tr></thead><tbody>';
+                    var html = '<div class="tabla-scroll"><table><thead><tr><th>Usuario</th><th>Cédula</th><th>Nombre</th><th>Área / Cargo</th><th>Turno</th><th>Celular / Correo</th><th>Perfil</th><th>Acciones</th></tr></thead><tbody>';
                     data.empleados.forEach(function(emp) {
                         var celularLimpio = (emp.celular || '').replace(/[^0-9]/g, '');
                         if (celularLimpio.startsWith('0')) celularLimpio = '58' + celularLimpio.substring(1);
@@ -1082,16 +932,14 @@
                         botones += '<button class="btn-small btn-warning" onclick="abrirModalEditar(\'' + escHtml(emp.usuario) + '\')" style="margin-right: 3px;">✏️</button>';
                         botones += '<button class="btn-small btn-danger" onclick="eliminarEmpleado(\'' + escHtml(emp.usuario) + '\')">🗑️</button>';
                         var nombreTurno = emp.turnoId ? (mapaTurnos[emp.turnoId] || emp.turnoId) : '<span style="color:#999;">Sin turno</span>';
-                        var salarioTxt = emp.salarioBase ? (formatearMonedaVE(emp.salarioBase) + ' / ' + (emp.tipoSalario === 'jornada' ? 'jorn.' : 'hr')) : '-';
                         var contacto = [];
                         if (emp.celular) contacto.push('<a href="' + enlaceWhatsApp + '" target="_blank" style="color: #25D366; font-weight: 600; text-decoration: none;">💬 ' + escHtml(emp.celular) + '</a>');
-                        if (emp.correo) contacto.push('<a href="mailto:' + escHtml(emp.correo) + '" style="color: #007bff;">' + escHtml(emp.correo) + '</a>');
+                        if (emp.correo) contacto.push('<a href="mailto:' + emp.correo + '" style="color: #007bff;">' + escHtml(emp.correo) + '</a>');
                         html += '<tr>';
                         html += '<td>' + escHtml(emp.usuario) + '</td>';
                         html += '<td>' + escHtml(emp.cedula || '-') + '</td>';
                         html += '<td>' + escHtml(emp.nombre) + '</td>';
                         html += '<td>' + escHtml(emp.area) + (emp.cargo ? ' / ' + escHtml(emp.cargo) : '') + '</td>';
-                        html += '<td class="monto">' + salarioTxt + '</td>';
                         html += '<td>' + nombreTurno + '</td>';
                         html += '<td>' + (contacto.length ? contacto.join('<br>') : '-') + '</td>';
                         html += '<td><strong>' + escHtml(emp.perfil) + '</strong></td>';
@@ -1113,13 +961,6 @@
             } catch (error) { alert('❌ Error de conexión'); }
         }
 
-        async function marcarEnviada(usuario) {
-            try {
-                var data = await llamarAppsScript({ accion: 'marcar_web_enviada', usuario: usuario });
-                if (data.exito) setTimeout(function() { cargarEmpleados(); }, 500);
-            } catch (error) { console.error('Error al marcar enviada:', error); }
-        }
-
         // ==================== EDITAR EMPLEADO ====================
         function abrirModalEditar(usuario) {
             var emp = empleadosGlobal.find(function(e) { return e.usuario === usuario; });
@@ -1133,8 +974,6 @@
             document.getElementById('editar-perfil').value = (String(emp.perfil || 'usuario').toLowerCase().trim() === 'admin' || String(emp.perfil || '').toLowerCase().trim() === 'administrador') ? 'admin' : 'usuario';
             document.getElementById('editar-celular').value = emp.celular || '';
             document.getElementById('editar-correo').value = emp.correo || '';
-            document.getElementById('editar-salarioBase').value = emp.salarioBase || 0;
-            document.getElementById('editar-tipoSalario').value = emp.tipoSalario || 'hora';
             document.getElementById('editar-turnoId').value = emp.turnoId || '';
             document.getElementById('msg-editar').innerText = '';
             document.getElementById('modal-editar-empleado').style.display = 'block';
@@ -1149,8 +988,6 @@
             var perfil = document.getElementById('editar-perfil').value;
             var celular = document.getElementById('editar-celular').value.trim();
             var correo = document.getElementById('editar-correo').value.trim();
-            var salarioBase = parseFloat(document.getElementById('editar-salarioBase').value) || 0;
-            var tipoSalario = document.getElementById('editar-tipoSalario').value;
             var turnoId = document.getElementById('editar-turnoId').value;
             var msg = document.getElementById('msg-editar');
             if (!empleadoEditando) { msg.innerText = '❌ Error: no hay empleado seleccionado'; msg.style.color = 'red'; return; }
@@ -1161,13 +998,167 @@
                 var data = await llamarAppsScript({
                     accion: 'editar_empleado', usuario: empleadoEditando,
                     area: area, cargo: cargo, perfil: perfil, celular: celular, correo: correo,
-                    salarioBase: salarioBase, tipoSalario: tipoSalario, turnoId: turnoId
+                    turnoId: turnoId
                 });
                 if (data.exito) {
                     msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
                     setTimeout(function() { cerrarModalEditar(); cargarEmpleados(); }, 1000);
                 } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
             } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
+        }
+
+        // ==================== REPORTE DE PERSONAL POR FECHAS ====================
+        function abrirModalReportePersonal() {
+            document.getElementById('msg-reporte-personal').innerText = '';
+            document.getElementById('modal-reporte-personal').style.display = 'block';
+        }
+        function cerrarModalReportePersonal() {
+            document.getElementById('modal-reporte-personal').style.display = 'none';
+        }
+        async function generarReportePersonal() {
+            var iniISO = document.getElementById('rep-fecha-inicio').value;
+            var finISO = document.getElementById('rep-fecha-fin').value;
+            var msg = document.getElementById('msg-reporte-personal');
+            var btn = document.getElementById('btn-generar-reporte-personal');
+            if (!iniISO || !finISO) {
+                msg.innerText = '❌ Selecciona la fecha de inicio y la fecha de fin';
+                msg.style.color = 'red';
+                return;
+            }
+            if (fechaATimestamp(finISO) < fechaATimestamp(iniISO)) {
+                msg.innerText = '❌ La fecha fin debe ser posterior o igual a la fecha inicio';
+                msg.style.color = 'red';
+                return;
+            }
+            btn.disabled = true;
+            msg.innerText = '⏳ Generando listado...';
+            msg.style.color = 'blue';
+            try {
+                var res = await llamarAppsScript({
+                    accion: 'reporte_asistencia_personal',
+                    fechaInicio: formatearFechaCliente(iniISO),
+                    fechaFin: formatearFechaCliente(finISO)
+                });
+                if (res.exito && res.reporte) {
+                    reportePersonalActual = res;
+                    cerrarModalReportePersonal();
+                    renderizarReportePersonal();
+                } else {
+                    msg.innerText = '❌ ' + (res.mensaje || 'No se pudo generar el listado');
+                    msg.style.color = 'red';
+                }
+            } catch (e) {
+                msg.innerText = '❌ Error de conexión al generar el listado';
+                msg.style.color = 'red';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+        function renderizarReportePersonal() {
+            var sec = document.getElementById('sec-reporte-personal');
+            if (!reportePersonalActual) { sec.style.display = 'none'; return; }
+            sec.style.display = 'block';
+            var r = reportePersonalActual;
+            var totalHoras = 0;
+            var totalExtras = 0;
+            (r.reporte || []).forEach(function(item) {
+                totalHoras = Math.round((totalHoras + (parseFloat(item.horasTrabajadas) || 0)) * 100) / 100;
+                totalExtras = Math.round((totalExtras + (parseFloat(item.horasExtras) || 0)) * 100) / 100;
+            });
+            document.getElementById('resumen-reporte-personal').innerHTML =
+                '<strong>Rango:</strong> ' + escHtml(r.fechaInicio) + ' al ' + escHtml(r.fechaFin) + ' &nbsp;|&nbsp; ' +
+                '<strong>Empleados:</strong> ' + (r.reporte ? r.reporte.length : 0) + ' &nbsp;|&nbsp; ' +
+                '<strong>Total Horas Trabajadas:</strong> ' + totalHoras.toFixed(2) + ' h &nbsp;|&nbsp; ' +
+                '<strong>Total Horas Extras:</strong> ' + totalExtras.toFixed(2) + ' h';
+
+            var cont = document.getElementById('tabla-reporte-personal');
+            if (!r.reporte || r.reporte.length === 0) {
+                cont.innerHTML = '<p class="loading">No hay datos de personal para mostrar</p>';
+                return;
+            }
+            var html = '<table><thead><tr>' +
+                '<th>Empleado</th><th>Área / Cargo</th><th>Turno</th><th>Días</th><th>Fechas Trabajadas</th><th>Horas Trabajadas</th><th>Horas Extras</th>' +
+                '</tr></thead><tbody>';
+            r.reporte.forEach(function(item) {
+                var fechasTxt = (item.fechasTrabajadas && item.fechasTrabajadas.length > 0) ? item.fechasTrabajadas.join(', ') : '-';
+                html += '<tr>' +
+                    '<td><strong>' + escHtml(item.nombre) + '</strong><br><small style="color:#666;">' + escHtml(item.usuario) + '</small></td>' +
+                    '<td>' + escHtml(item.area) + ' / ' + escHtml(item.cargo) + '</td>' +
+                    '<td>' + escHtml(item.turnoNombre) + '</td>' +
+                    '<td>' + item.diasTrabajados + '</td>' +
+                    '<td>' + escHtml(fechasTxt) + '</td>' +
+                    '<td><strong>' + (parseFloat(item.horasTrabajadas) || 0).toFixed(2) + ' h</strong></td>' +
+                    '<td><strong>' + (parseFloat(item.horasExtras) || 0).toFixed(2) + ' h</strong></td>' +
+                    '</tr>';
+            });
+            html += '</tbody></table>';
+            cont.innerHTML = html;
+        }
+        function exportarReportePersonalCSV() {
+            if (!reportePersonalActual || !reportePersonalActual.reporte) return;
+            var r = reportePersonalActual;
+            var filas = [['Usuario', 'Nombre y Apellido', 'Area', 'Cargo', 'Turno', 'Desde', 'Hasta', 'Dias Trabajados', 'Fechas Trabajadas', 'Horas Trabajadas', 'Horas Extras']];
+            r.reporte.forEach(function(item) {
+                filas.push([
+                    item.usuario,
+                    item.nombre,
+                    item.area,
+                    item.cargo,
+                    item.turnoNombre,
+                    r.fechaInicio,
+                    r.fechaFin,
+                    item.diasTrabajados,
+                    (item.fechasTrabajadas || []).join(' | '),
+                    (parseFloat(item.horasTrabajadas) || 0).toFixed(2),
+                    (parseFloat(item.horasExtras) || 0).toFixed(2)
+                ]);
+            });
+            var csv = filas.map(function(row) {
+                return row.map(function(val) {
+                    return '"' + String(val == null ? '' : val).replace(/"/g, '""') + '"';
+                }).join(';');
+            }).join('\r\n');
+            var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'Listado_Asistencia_' + r.fechaInicio.replace(/\//g, '-') + '_a_' + r.fechaFin.replace(/\//g, '-') + '.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        function imprimirReportePersonal() {
+            if (!reportePersonalActual || !reportePersonalActual.reporte) return;
+            var r = reportePersonalActual;
+            var nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre : 'Control de Asistencia';
+            var win = window.open('', '_blank', 'width=900,height=700');
+            if (!win) { alert('Habilita las ventanas emergentes para imprimir.'); return; }
+            var filasHtml = '';
+            r.reporte.forEach(function(item) {
+                filasHtml += '<tr>' +
+                    '<td>' + escHtml(item.nombre) + ' (' + escHtml(item.usuario) + ')</td>' +
+                    '<td>' + escHtml(item.area) + ' / ' + escHtml(item.cargo) + '</td>' +
+                    '<td>' + escHtml(item.turnoNombre) + '</td>' +
+                    '<td>' + item.diasTrabajados + '</td>' +
+                    '<td>' + escHtml((item.fechasTrabajadas || []).join(', ') || '-') + '</td>' +
+                    '<td>' + (parseFloat(item.horasTrabajadas) || 0).toFixed(2) + ' h</td>' +
+                    '<td>' + (parseFloat(item.horasExtras) || 0).toFixed(2) + ' h</td>' +
+                    '</tr>';
+            });
+            var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Listado de Personal por Fechas</title>' +
+                '<style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#222;}h2{color:#007bff;margin-bottom:6px;}p{margin-bottom:14px;color:#555;}' +
+                'table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:7px;text-align:left;}th{background:#007bff;color:#fff;}' +
+                '@media print{.no-print{display:none;}}</style></head><body>' +
+                '<h2>' + escHtml(nombreEmp) + ' — Listado de Personal por Fechas</h2>' +
+                '<p>Período consultado: <strong>' + escHtml(r.fechaInicio) + '</strong> al <strong>' + escHtml(r.fechaFin) + '</strong></p>' +
+                '<table><thead><tr><th>Empleado</th><th>Área / Cargo</th><th>Turno</th><th>Días</th><th>Fechas Trabajadas</th><th>Horas Trabajadas</th><th>Horas Extras</th></tr></thead><tbody>' +
+                filasHtml + '</tbody></table>' +
+                '<div class="no-print" style="margin-top:16px;"><button onclick="window.print()">🖨️ Imprimir</button></div>' +
+                '<script>window.onload=function(){window.print();};<\/script></body></html>';
+            win.document.open();
+            win.document.write(html);
+            win.document.close();
         }
 
         // ==================== ASISTENCIAS CON FILTROS ====================
@@ -1616,647 +1607,6 @@
                 if (res.exito) { alert('✅ ' + res.mensaje); cargarTurnos(); cargarTurnosEnSelects(); }
                 else { alert('❌ ' + res.mensaje); }
             } catch (e) { alert('❌ Error de conexión'); }
-        }
-
-        // ==================== FERIADOS NACIONALES VE (LOTTT Art. 184) ====================
-        function calcularPascua(anio) {
-            var a = anio % 19;
-            var b = Math.floor(anio / 100);
-            var c = anio % 100;
-            var d = Math.floor(b / 4);
-            var e = b % 4;
-            var f = Math.floor((b + 8) / 25);
-            var g = Math.floor((b - f + 1) / 3);
-            var h = (19 * a + b - d - g + 15) % 30;
-            var i = Math.floor(c / 4);
-            var k = c % 4;
-            var l = (32 + 2 * e + 2 * i - h - k) % 7;
-            var m = Math.floor((a + 11 * h + 22 * l) / 451);
-            var mes = Math.floor((h + l - 7 * m + 114) / 31);
-            var dia = ((h + l - 7 * m + 114) % 31) + 1;
-            return new Date(anio, mes - 1, dia);
-        }
-        function sumarDiasFechaStr(fechaBase, dias) {
-            var f = new Date(fechaBase.getTime());
-            f.setDate(f.getDate() + dias);
-            return String(f.getDate()).padStart(2, '0') + '/' + String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
-        }
-        function obtenerFeriadosNacionales(anio) {
-            var pascua = calcularPascua(anio);
-            return [
-                { fecha: '01/01/' + anio, nombre: 'Año Nuevo' },
-                { fecha: sumarDiasFechaStr(pascua, -48), nombre: 'Lunes de Carnaval' },
-                { fecha: sumarDiasFechaStr(pascua, -47), nombre: 'Martes de Carnaval' },
-                { fecha: sumarDiasFechaStr(pascua, -3), nombre: 'Jueves Santo' },
-                { fecha: sumarDiasFechaStr(pascua, -2), nombre: 'Viernes Santo' },
-                { fecha: '19/04/' + anio, nombre: 'Declaración de Independencia' },
-                { fecha: '01/05/' + anio, nombre: 'Día del Trabajador' },
-                { fecha: '24/06/' + anio, nombre: 'Batalla de Carabobo' },
-                { fecha: '05/07/' + anio, nombre: 'Día de la Independencia' },
-                { fecha: '24/07/' + anio, nombre: 'Natalicio de Simón Bolívar' },
-                { fecha: '12/10/' + anio, nombre: 'Día de la Resistencia Indígena' },
-                { fecha: '24/12/' + anio, nombre: 'Nochebuena' },
-                { fecha: '25/12/' + anio, nombre: 'Navidad' },
-                { fecha: '31/12/' + anio, nombre: 'Fin de Año' }
-            ];
-        }
-        function obtenerFeriadosEnRango(inicioISO, finISO) {
-            if (!inicioISO || !finISO) return [];
-            var tsIni = fechaATimestamp(inicioISO);
-            var tsFin = fechaATimestamp(finISO);
-            if (tsIni === null || tsFin === null || tsFin < tsIni) return [];
-            var anioIni = new Date(tsIni).getFullYear();
-            var anioFin = new Date(tsFin).getFullYear();
-            var encontrados = [];
-            for (var a = anioIni; a <= anioFin; a++) {
-                obtenerFeriadosNacionales(a).forEach(function(fer) {
-                    var tsFer = fechaATimestamp(fer.fecha);
-                    if (tsFer !== null && tsFer >= tsIni && tsFer <= tsFin) {
-                        encontrados.push(fer);
-                    }
-                });
-            }
-            return encontrados;
-        }
-        function detectarFeriados() {
-            var ini = document.getElementById('nom-inicio').value;
-            var fin = document.getElementById('nom-fin').value;
-            var cont = document.getElementById('feriados-detectados');
-            if (!ini || !fin) { cont.innerHTML = ''; return; }
-            var lista = obtenerFeriadosEnRango(ini, fin);
-            if (lista.length === 0) {
-                cont.innerHTML = '<div class="alerta-lottt" style="background:#f8f9fa;border-color:#ccc;color:#555;">📅 No se detectaron feriados nacionales en este rango.</div>';
-            } else {
-                var items = lista.map(function(f) { return '<strong>' + f.fecha + '</strong> (' + f.nombre + ')'; }).join(' • ');
-                cont.innerHTML = '<div class="alerta-lottt">📅 <strong>Feriados nacionales detectados:</strong> ' + items + '</div>';
-            }
-        }
-        function parsearFeriadosAdicionales(csv) {
-            if (!csv || !csv.trim()) return { validos: [], invalidos: [] };
-            var validos = [];
-            var invalidos = [];
-            csv.split(',').forEach(function(item) {
-                var s = item.trim();
-                if (!s) return;
-                if (/^\d{2}\/\d{2}\/\d{4}$/.test(s) && fechaATimestamp(s) !== null) validos.push(s);
-                else invalidos.push(s);
-            });
-            return { validos: validos, invalidos: invalidos };
-        }
-
-        // ==================== CONFIGURACIÓN NÓMINA ====================
-        async function cargarConfigNomina() {
-            try {
-                var data = await llamarAppsScript({ accion: 'obtener_config_nomina' });
-                if (data.exito && data.config) {
-                    var c = data.config;
-                    monedaGlobal = c.moneda || 'Bs.';
-                    document.getElementById('cfg-recargoExtD').value = c.recargoExtraDiurno;
-                    document.getElementById('cfg-recargoExtN').value = c.recargoExtraNocturno;
-                    document.getElementById('cfg-recargoBono').value = c.recargoBonoNocturno;
-                    document.getElementById('cfg-recargoFer').value = c.recargoFeriado;
-                    document.getElementById('cfg-inicioNoche').value = c.horaInicioNoche || '19:00';
-                    document.getElementById('cfg-finNoche').value = c.horaFinNoche || '05:00';
-                    document.getElementById('cfg-horasJornada').value = c.horasJornadaNormal;
-                    document.getElementById('cfg-factorRetardo').value = c.factorDeducRetardo;
-                    document.getElementById('cfg-moneda').value = c.moneda || 'Bs.';
-                }
-            } catch (e) { console.error('Error cargando config nómina:', e); }
-        }
-        async function guardarConfigNomina() {
-            var msg = document.getElementById('msg-config-nomina');
-            msg.innerText = '⏳ Guardando configuración...'; msg.style.color = 'blue';
-            var payload = {
-                accion: 'guardar_config_nomina',
-                recargoExtraDiurno: parseFloat(document.getElementById('cfg-recargoExtD').value),
-                recargoExtraNocturno: parseFloat(document.getElementById('cfg-recargoExtN').value),
-                recargoBonoNocturno: parseFloat(document.getElementById('cfg-recargoBono').value),
-                recargoFeriado: parseFloat(document.getElementById('cfg-recargoFer').value),
-                horaInicioNoche: document.getElementById('cfg-inicioNoche').value || '19:00',
-                horaFinNoche: document.getElementById('cfg-finNoche').value || '05:00',
-                horasJornadaNormal: parseFloat(document.getElementById('cfg-horasJornada').value),
-                factorDeducRetardo: parseFloat(document.getElementById('cfg-factorRetardo').value),
-                moneda: document.getElementById('cfg-moneda').value.trim() || 'Bs.'
-            };
-            try {
-                var res = await llamarAppsScript(payload);
-                if (res.exito) {
-                    monedaGlobal = payload.moneda;
-                    msg.innerText = '✅ ' + res.mensaje; msg.style.color = 'green';
-                } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
-            } catch (e) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        // ==================== NÓMINA: PRE-NÓMINA / GENERAR / LISTAR / DETALLE / RECIBO ====================
-        let preNominaActual = null;
-
-        function obtenerParametrosFormularioNomina() {
-            var periodo = document.getElementById('nom-periodo').value;
-            var iniISO = document.getElementById('nom-inicio').value;
-            var finISO = document.getElementById('nom-fin').value;
-            var extraCSV = document.getElementById('nom-feriados-extra').value;
-            var msg = document.getElementById('msg-nomina');
-
-            if (!iniISO || !finISO) { msg.innerText = '❌ Selecciona fecha de inicio y fin'; msg.style.color = 'red'; return null; }
-            if (fechaATimestamp(finISO) < fechaATimestamp(iniISO)) { msg.innerText = '❌ La fecha fin debe ser posterior a la fecha inicio'; msg.style.color = 'red'; return null; }
-
-            var parsedExtra = parsearFeriadosAdicionales(extraCSV);
-            if (parsedExtra.invalidos.length > 0) {
-                msg.innerText = '❌ Formato inválido en feriados adicionales (usa dd/mm/aaaa): ' + parsedExtra.invalidos.join(', ');
-                msg.style.color = 'red';
-                return null;
-            }
-            var feriadosNac = obtenerFeriadosEnRango(iniISO, finISO).map(function(f) { return f.fecha; });
-            var todosFeriados = Array.from(new Set(feriadosNac.concat(parsedExtra.validos)));
-
-            return {
-                periodo: periodo,
-                iniISO: iniISO,
-                finISO: finISO,
-                fechaInicio: formatearFechaCliente(iniISO),
-                fechaFin: formatearFechaCliente(finISO),
-                feriados: todosFeriados
-            };
-        }
-
-        async function calcularPreNomina() {
-            var params = obtenerParametrosFormularioNomina();
-            if (!params) return;
-
-            var msg = document.getElementById('msg-nomina');
-            var alertasDiv = document.getElementById('alertas-nomina');
-            alertasDiv.innerHTML = '';
-
-            var btn = document.getElementById('btn-generar-nomina');
-            var btnRe = document.getElementById('btn-reprocesar-prenomina');
-            btn.disabled = true;
-            if (btnRe) btnRe.disabled = true;
-            msg.innerText = '⏳ Calculando Pre-Nómina según LOTTT...'; msg.style.color = 'blue';
-
-            try {
-                var res = await llamarAppsScript({
-                    accion: 'calcular_pre_nomina',
-                    periodo: params.periodo,
-                    fechaInicio: params.fechaInicio,
-                    fechaFin: params.fechaFin,
-                    feriados: params.feriados
-                });
-                if (res.exito) {
-                    preNominaActual = res;
-                    msg.innerText = '📝 Pre-Nómina lista para revisión (' + res.totalEmpleados + ' empleados | Total estimado: ' + formatearMonedaVE(res.totalBruto) + '). Puedes ajustar fechas o trabajadores antes de confirmar.';
-                    msg.style.color = '#0d6efd';
-                    renderizarPreNomina();
-                } else {
-                    msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red';
-                }
-            } catch (e) {
-                msg.innerText = '❌ Error de conexión: ' + (e && e.message ? e.message : 'sin respuesta del servidor'); msg.style.color = 'red';
-            } finally {
-                btn.disabled = false;
-                if (btnRe) btnRe.disabled = false;
-            }
-        }
-
-        function renderizarPreNomina() {
-            var sec = document.getElementById('sec-pre-nomina');
-            if (!preNominaActual) { sec.style.display = 'none'; return; }
-            sec.style.display = 'block';
-
-            var p = preNominaActual;
-            var mon = (p.config && p.config.moneda) ? p.config.moneda : monedaGlobal;
-            var dbgHtml = '';
-            if (p.totalBruto === 0 && p.debugInfo) {
-                dbgHtml = '<div style="font-size:11px;color:#856404;background:#fff3cd;padding:6px 8px;border-radius:5px;margin-top:6px;">' +
-                    '🔎 <strong>Diagnóstico:</strong> Filas leídas en Asistencias: <strong>' + p.debugInfo.totalFilasAsist + '</strong> | ' +
-                    'Zona horaria Sheet: <strong>' + escHtml(p.debugInfo.tzSheet) + '</strong> | ' +
-                    'Primeras: ' + escHtml((p.debugInfo.primerasAsist || []).join(', ')) + ' | ' +
-                    'Últimas: ' + escHtml((p.debugInfo.ultimasAsist || []).join(', ')) +
-                    '</div>';
-            }
-            document.getElementById('resumen-pre-nomina').innerHTML =
-                '<strong>Período:</strong> <span style="text-transform:capitalize;">' + escHtml(p.periodo) + '</span> (' + escHtml(p.fechaInicio) + ' al ' + escHtml(p.fechaFin) + ') &nbsp;|&nbsp; ' +
-                '<strong>Empleados:</strong> ' + p.totalEmpleados + ' &nbsp;|&nbsp; ' +
-                '<strong>Total Neto Estimado:</strong> ' + formatearMonedaVE(p.totalBruto, mon) +
-                '<div style="font-size:12px;color:#555;margin-top:4px;">💡 Si cambiaste las fechas arriba, pulsa <strong>"🔄 Volver a Procesar Pre-Nómina"</strong>. Para ajustar faltas o horas de un trabajador, pulsa <strong>✏️</strong> en su fila.</div>' +
-                dbgHtml;
-
-            var alertasPre = document.getElementById('alertas-pre-nomina');
-            if (p.alertas && p.alertas.length > 0) {
-                alertasPre.innerHTML = p.alertas.map(function(a) { return '<div class="alerta-lottt">' + escHtml(a) + '</div>'; }).join('');
-            } else {
-                alertasPre.innerHTML = '';
-            }
-
-            var cont = document.getElementById('tabla-pre-nomina');
-            if (!p.detalles || p.detalles.length === 0) {
-                cont.innerHTML = '<p class="loading">No hay empleados con turno asignado para este período.</p>';
-                return;
-            }
-            var html = '<table class="tabla-nomina"><thead><tr>';
-            html += '<th>Empleado</th><th>Turno</th><th>Días</th><th>Inas.</th><th>H.Ord</th><th>H.Noct</th><th>Ret(m)</th><th>H.Ex.D</th><th>H.Ex.N</th><th>Fer(h)</th><th>Bonif.</th><th>Deduc.</th><th>Neto</th><th>Ajustar</th>';
-            html += '</tr></thead><tbody>';
-            p.detalles.forEach(function(d, idx) {
-                var badgeEdit = d.ajustado ? ' <span class="badge badge-warning">✏️</span>' : '';
-                html += '<tr>';
-                html += '<td><strong>' + escHtml(d.nombre) + '</strong>' + badgeEdit + '</td>';
-                html += '<td>' + escHtml(d.turnoNombre) + '</td>';
-                html += '<td>' + d.diasTrabajados + '/' + d.diasLaborables + '</td>';
-                html += '<td>' + (d.inasistencias > 0 ? '<span class="badge badge-danger">' + d.inasistencias + '</span>' : '0') + '</td>';
-                html += '<td>' + d.horasOrdinarias + '</td>';
-                html += '<td>' + d.horasNoctOrdinarias + '</td>';
-                html += '<td>' + d.minutosRetardo + '</td>';
-                html += '<td>' + d.horasExtDiurnas + '</td>';
-                html += '<td>' + d.horasExtNocturnas + '</td>';
-                html += '<td>' + d.horasFeriado + '</td>';
-                html += '<td class="monto">' + formatearMonedaVE(d.bonificaciones, mon) + '</td>';
-                html += '<td class="monto">' + formatearMonedaVE(d.deducciones + d.deducRetardos, mon) + '</td>';
-                html += '<td class="monto"><strong>' + formatearMonedaVE(d.totalNeto, mon) + '</strong></td>';
-                html += '<td><button class="btn-small btn-warning" onclick="abrirAjustePreNomina(' + idx + ')" title="Ajustar horas, faltas o bonos">✏️</button></td>';
-                html += '</tr>';
-            });
-            html += '</tbody></table>';
-            cont.innerHTML = html;
-        }
-
-        function abrirAjustePreNomina(idx) {
-            if (!preNominaActual || !preNominaActual.detalles[idx]) return;
-            var d = preNominaActual.detalles[idx];
-            document.getElementById('pre-idx').value = idx;
-            document.getElementById('pre-nombre-display').innerText = d.nombre;
-            document.getElementById('pre-turno-display').innerText = 'Turno: ' + d.turnoNombre + ' (Días lab.: ' + d.diasLaborables + ')';
-            document.getElementById('pre-diasTrabajados').value = d.diasTrabajados;
-            document.getElementById('pre-inasistencias').value = d.inasistencias;
-            document.getElementById('pre-horasOrd').value = d.horasOrdinarias;
-            document.getElementById('pre-horasNoctOrd').value = d.horasNoctOrdinarias;
-            document.getElementById('pre-minRetardo').value = d.minutosRetardo;
-            document.getElementById('pre-horasExtD').value = d.horasExtDiurnas;
-            document.getElementById('pre-horasExtN').value = d.horasExtNocturnas;
-            document.getElementById('pre-horasFer').value = d.horasFeriado;
-            document.getElementById('pre-bonificaciones').value = d.bonificaciones || 0;
-            document.getElementById('pre-deducciones').value = d.deducciones || 0;
-            document.getElementById('pre-observaciones').value = d.observaciones || '';
-            document.getElementById('modal-ajuste-prenomina').style.display = 'block';
-        }
-        function cerrarModalAjustePreNomina() {
-            document.getElementById('modal-ajuste-prenomina').style.display = 'none';
-        }
-        function guardarAjustePreNomina() {
-            var idx = parseInt(document.getElementById('pre-idx').value);
-            if (!preNominaActual || !preNominaActual.detalles[idx]) return;
-            var d = preNominaActual.detalles[idx];
-            var cfg = preNominaActual.config || {};
-
-            d.diasTrabajados = parseInt(document.getElementById('pre-diasTrabajados').value) || 0;
-            d.inasistencias = parseInt(document.getElementById('pre-inasistencias').value) || 0;
-            d.horasOrdinarias = parseFloat(document.getElementById('pre-horasOrd').value) || 0;
-            d.horasNoctOrdinarias = parseFloat(document.getElementById('pre-horasNoctOrd').value) || 0;
-            d.minutosRetardo = parseInt(document.getElementById('pre-minRetardo').value) || 0;
-            d.horasExtDiurnas = parseFloat(document.getElementById('pre-horasExtD').value) || 0;
-            d.horasExtNocturnas = parseFloat(document.getElementById('pre-horasExtN').value) || 0;
-            d.horasFeriado = parseFloat(document.getElementById('pre-horasFer').value) || 0;
-            d.bonificaciones = parseFloat(document.getElementById('pre-bonificaciones').value) || 0;
-            d.deducciones = parseFloat(document.getElementById('pre-deducciones').value) || 0;
-            d.observaciones = document.getElementById('pre-observaciones').value.trim();
-
-            var horasJornadaNormal = parseFloat(cfg.horasJornadaNormal) || 8;
-            var salarioBase = parseFloat(d.salarioBase) || 0;
-            var tarifaHora = d.tipoSalario === 'jornada' ? (salarioBase / horasJornadaNormal) : salarioBase;
-            var r2 = function(n) { return Math.round(n * 100) / 100; };
-
-            d.montoOrdinario = r2(d.horasOrdinarias * tarifaHora);
-            d.montoBonoNocturno = r2(d.horasNoctOrdinarias * tarifaHora * (parseFloat(cfg.recargoBonoNocturno) || 0.30));
-            d.montoExtDiurno = r2(d.horasExtDiurnas * tarifaHora * (parseFloat(cfg.recargoExtraDiurno) || 1.50));
-            d.montoExtNocturno = r2(d.horasExtNocturnas * tarifaHora * (parseFloat(cfg.recargoExtraNocturno) || 1.80));
-            d.montoFeriado = r2(d.horasFeriado * tarifaHora * (parseFloat(cfg.recargoFeriado) || 2.00));
-            var factorRet = isNaN(parseFloat(cfg.factorDeducRetardo)) ? 1.0 : parseFloat(cfg.factorDeducRetardo);
-            d.deducRetardos = r2(d.minutosRetardo * (tarifaHora / 60) * factorRet);
-            d.totalNeto = r2(d.montoOrdinario + d.montoBonoNocturno + d.montoExtDiurno + d.montoExtNocturno + d.montoFeriado + d.bonificaciones - d.deducciones - d.deducRetardos);
-            d.ajustado = true;
-
-            var nuevoTotal = 0;
-            preNominaActual.detalles.forEach(function(item) { nuevoTotal = r2(nuevoTotal + (parseFloat(item.totalNeto) || 0)); });
-            preNominaActual.totalBruto = nuevoTotal;
-
-            cerrarModalAjustePreNomina();
-            renderizarPreNomina();
-            var msg = document.getElementById('msg-nomina');
-            msg.innerText = '✏️ Ajuste aplicado a ' + d.nombre + ' en Pre-Nómina. Total actualizado: ' + formatearMonedaVE(nuevoTotal);
-            msg.style.color = '#0d6efd';
-        }
-
-        async function confirmarPreNomina() {
-            if (!preNominaActual || !preNominaActual.detalles || preNominaActual.detalles.length === 0) return;
-            if (!confirm('¿Confirmar y procesar definitivamente esta nómina (' + preNominaActual.totalEmpleados + ' empleados | ' + formatearMonedaVE(preNominaActual.totalBruto) + ')?')) return;
-
-            var btn = document.getElementById('btn-confirmar-nomina');
-            var msg = document.getElementById('msg-nomina');
-            btn.disabled = true;
-            msg.innerText = '⏳ Guardando nómina definitiva...'; msg.style.color = 'blue';
-
-            try {
-                var res = await llamarAppsScript({
-                    accion: 'confirmar_nomina',
-                    periodo: preNominaActual.periodo,
-                    fechaInicio: preNominaActual.fechaInicio,
-                    fechaFin: preNominaActual.fechaFin,
-                    feriados: preNominaActual.feriados,
-                    admin: nombreUsuarioActual || usuarioActual,
-                    detalles: preNominaActual.detalles
-                });
-                if (res.exito) {
-                    var label = preNominaActual.periodo + ' (' + preNominaActual.fechaInicio + ' - ' + preNominaActual.fechaFin + ')';
-                    preNominaActual = null;
-                    document.getElementById('sec-pre-nomina').style.display = 'none';
-                    msg.innerText = '✅ Nómina ' + res.idNomina + ' procesada (' + res.totalEmpleados + ' empleados | Total: ' + formatearMonedaVE(res.totalBruto) + ')';
-                    msg.style.color = 'green';
-                    await listarNominas();
-                    verDetalleNomina(res.idNomina, label);
-                } else {
-                    msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red';
-                }
-            } catch (e) {
-                msg.innerText = '❌ Error de conexión: ' + (e && e.message ? e.message : 'sin respuesta del servidor'); msg.style.color = 'red';
-            } finally {
-                btn.disabled = false;
-            }
-        }
-
-        function descartarPreNomina() {
-            preNominaActual = null;
-            document.getElementById('sec-pre-nomina').style.display = 'none';
-            document.getElementById('msg-nomina').innerText = '';
-        }
-
-        async function generarNomina() {
-            await calcularPreNomina();
-        }
-
-        async function listarNominas() {
-            var cont = document.getElementById('tabla-nominas');
-            cont.innerHTML = '<p class="loading">Cargando nóminas...</p>';
-            try {
-                var data = await llamarAppsScript({ accion: 'listar_nominas' });
-                if (data.exito && data.nominas && data.nominas.length > 0) {
-                    var html = '<div class="tabla-scroll"><table class="tabla-nomina"><thead><tr><th>ID Nómina</th><th>Período</th><th>Desde</th><th>Hasta</th><th>Emp.</th><th>Total Neto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>';
-                    data.nominas.forEach(function(n) {
-                        var label = escHtml(n.periodo + ' (' + n.fechaInicio + ' - ' + n.fechaFin + ')');
-                        html += '<tr>';
-                        html += '<td><strong>' + escHtml(n.idNomina) + '</strong></td>';
-                        html += '<td style="text-transform:capitalize;">' + escHtml(n.periodo) + '</td>';
-                        html += '<td>' + escHtml(n.fechaInicio) + '</td>';
-                        html += '<td>' + escHtml(n.fechaFin) + '</td>';
-                        html += '<td>' + n.totalEmpleados + '</td>';
-                        html += '<td class="monto"><strong>' + formatearMonedaVE(n.totalBruto) + '</strong></td>';
-                        html += '<td><span class="badge badge-success">' + escHtml(n.estado) + '</span></td>';
-                        html += '<td>';
-                        html += '<button class="btn-small btn-info" onclick="verDetalleNomina(\'' + escHtml(n.idNomina) + '\',\'' + label + '\')">👁️</button>';
-                        html += '<button class="btn-small btn-danger" onclick="eliminarNomina(\'' + escHtml(n.idNomina) + '\')">🗑️</button>';
-                        html += '</td>';
-                        html += '</tr>';
-                    });
-                    html += '</tbody></table></div>';
-                    cont.innerHTML = html;
-                } else {
-                    cont.innerHTML = '<p class="loading">No hay nóminas procesadas</p>';
-                }
-            } catch (e) { cont.innerHTML = '<p class="error">Error al cargar nóminas</p>'; }
-        }
-
-        async function verDetalleNomina(idNomina, periodoLabel) {
-            var sec = document.getElementById('sec-detalle-nomina');
-            var cont = document.getElementById('tabla-detalle-nomina');
-            document.getElementById('titulo-detalle-nomina').innerText = idNomina + (periodoLabel ? ' — ' + periodoLabel : '');
-            nominaActualInfo = { idNomina: idNomina, periodoLabel: periodoLabel || idNomina };
-            sec.style.display = 'block';
-            cont.innerHTML = '<p class="loading">Cargando detalle...</p>';
-            try {
-                var data = await llamarAppsScript({ accion: 'obtener_detalle_nomina', idNomina: idNomina });
-                if (data.exito && data.detalles && data.detalles.length > 0) {
-                    detallesNominaActual = data.detalles;
-                    var html = '<table class="tabla-nomina"><thead><tr>';
-                    html += '<th>Empleado</th><th>Turno</th><th>Días</th><th>Inas.</th><th>H.Ord</th><th>H.Noct</th><th>Ret(m)</th><th>H.Ex.D</th><th>H.Ex.N</th><th>Fer(h)</th><th>Bonif.</th><th>Deduc.</th><th>Neto</th><th>Acciones</th>';
-                    html += '</tr></thead><tbody>';
-                    data.detalles.forEach(function(d, idx) {
-                        html += '<tr>';
-                        html += '<td><strong>' + escHtml(d.nombre) + '</strong></td>';
-                        html += '<td>' + escHtml(d.turnoNombre) + '</td>';
-                        html += '<td>' + d.diasTrabajados + '/' + d.diasLaborables + '</td>';
-                        html += '<td>' + (d.inasistencias > 0 ? '<span class="badge badge-danger">' + d.inasistencias + '</span>' : '0') + '</td>';
-                        html += '<td>' + d.horasOrdinarias + '</td>';
-                        html += '<td>' + d.horasNoctOrdinarias + '</td>';
-                        html += '<td>' + d.minutosRetardo + '</td>';
-                        html += '<td>' + d.horasExtDiurnas + '</td>';
-                        html += '<td>' + d.horasExtNocturnas + '</td>';
-                        html += '<td>' + d.horasFeriado + '</td>';
-                        html += '<td class="monto">' + formatearMonedaVE(d.bonificaciones) + '</td>';
-                        html += '<td class="monto">' + formatearMonedaVE(d.deducciones + d.deducRetardos) + '</td>';
-                        html += '<td class="monto"><strong>' + formatearMonedaVE(d.totalNeto) + '</strong></td>';
-                        html += '<td style="white-space:nowrap;">';
-                        html += '<button class="btn-small btn-warning" onclick="abrirAjusteLinea(' + idx + ')" title="Ajuste manual">📝</button>';
-                        html += '<button class="btn-small btn-info" onclick="generarRecibo(' + idx + ')" title="Imprimir recibo">🖨️</button>';
-                        html += '</td>';
-                        html += '</tr>';
-                    });
-                    html += '</tbody></table>';
-                    cont.innerHTML = html;
-                } else {
-                    detallesNominaActual = [];
-                    cont.innerHTML = '<p class="loading">No hay detalles para esta nómina</p>';
-                }
-            } catch (e) { cont.innerHTML = '<p class="error">Error al cargar detalle</p>'; }
-        }
-
-        function abrirAjusteLinea(idx) {
-            var d = detallesNominaActual[idx];
-            if (!d) return;
-            document.getElementById('ajuste-idDetalle').value = d.idDetalle;
-            document.getElementById('ajuste-idNomina').value = d.idNomina;
-            document.getElementById('ajuste-nombre-display').innerText = d.nombre;
-            document.getElementById('ajuste-bonificaciones').value = d.bonificaciones || 0;
-            document.getElementById('ajuste-deducciones').value = d.deducciones || 0;
-            document.getElementById('ajuste-observaciones').value = d.observaciones || '';
-            document.getElementById('msg-ajuste-linea').innerText = '';
-            document.getElementById('modal-ajuste-linea').style.display = 'block';
-        }
-        function cerrarModalAjusteLinea() { document.getElementById('modal-ajuste-linea').style.display = 'none'; }
-        async function guardarAjusteLinea() {
-            var idDetalle = document.getElementById('ajuste-idDetalle').value;
-            var idNomina = document.getElementById('ajuste-idNomina').value;
-            var bonificaciones = parseFloat(document.getElementById('ajuste-bonificaciones').value) || 0;
-            var deducciones = parseFloat(document.getElementById('ajuste-deducciones').value) || 0;
-            var observaciones = document.getElementById('ajuste-observaciones').value.trim();
-            var msg = document.getElementById('msg-ajuste-linea');
-            msg.innerText = '⏳ Guardando ajuste...'; msg.style.color = 'blue';
-            try {
-                var res = await llamarAppsScript({
-                    accion: 'actualizar_linea_nomina',
-                    idDetalle: idDetalle, idNomina: idNomina,
-                    bonificaciones: bonificaciones, deducciones: deducciones, observaciones: observaciones
-                });
-                if (res.exito) {
-                    msg.innerText = '✅ ' + res.mensaje; msg.style.color = 'green';
-                    setTimeout(function() {
-                        cerrarModalAjusteLinea();
-                        verDetalleNomina(idNomina, nominaActualInfo ? nominaActualInfo.periodoLabel : '');
-                        listarNominas();
-                    }, 800);
-                } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
-            } catch (e) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-        async function eliminarNomina(idNomina) {
-            if (!confirm('¿Eliminar la nómina "' + idNomina + '" y todos sus detalles?')) return;
-            try {
-                var res = await llamarAppsScript({ accion: 'eliminar_nomina', idNomina: idNomina });
-                if (res.exito) {
-                    alert('✅ ' + res.mensaje);
-                    document.getElementById('sec-detalle-nomina').style.display = 'none';
-                    listarNominas();
-                } else { alert('❌ ' + res.mensaje); }
-            } catch (e) { alert('❌ Error de conexión'); }
-        }
-
-        function generarRecibo(idx) {
-            var d = detallesNominaActual[idx];
-            if (!d) return;
-            var empInfo = empleadosGlobal.find(function(e) { return e.usuario === d.usuario; }) || {};
-            var nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre : 'Empresa';
-            var dirEmp = (infoEmpresaGlobal && infoEmpresaGlobal.direccion) ? infoEmpresaGlobal.direccion : '';
-            var periodoTxt = nominaActualInfo ? nominaActualInfo.periodoLabel : d.idNomina;
-            var hoy = formatearFechaCliente(new Date().toISOString().slice(0, 10));
-
-            var win = window.open('', '_blank', 'width=720,height=850');
-            if (!win) { alert('Por favor habilita las ventanas emergentes para imprimir el recibo.'); return; }
-            var docHtml = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Recibo de Pago - ' + escHtml(d.nombre) + '</title>' +
-                '<style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#222;max-width:680px;margin:0 auto;}' +
-                '.box{border:2px solid #222;padding:20px;border-radius:6px;}' +
-                '.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #007bff;padding-bottom:10px;margin-bottom:14px;}' +
-                '.hdr h2{margin:0;color:#007bff;font-size:20px;} .hdr small{color:#666;}' +
-                'table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px;}' +
-                'td,th{padding:7px 8px;border-bottom:1px solid #ddd;}' +
-                '.num{text-align:right;font-family:Courier New,monospace;}' +
-                '.total{background:#e7f1ff;font-size:16px;font-weight:700;border-top:2px solid #007bff;border-bottom:2px solid #007bff;}' +
-                '.firmas{display:flex;justify-content:space-between;margin-top:45px;font-size:13px;}' +
-                '.linea{border-top:1px solid #333;width:220px;text-align:center;padding-top:5px;}' +
-                '@media print{.no-print{display:none;}}</style></head><body>' +
-                '<div class="box">' +
-                '<div class="hdr"><div><h2>' + escHtml(nombreEmp) + '</h2><small>' + escHtml(dirEmp) + '</small></div>' +
-                '<div style="text-align:right;"><strong>RECIBO DE PAGO</strong><br><small>Fecha: ' + hoy + '</small></div></div>' +
-                '<table>' +
-                '<tr><td><strong>Empleado:</strong> ' + escHtml(d.nombre) + '</td><td><strong>Cédula:</strong> ' + escHtml(empInfo.cedula || '-') + '</td></tr>' +
-                '<tr><td><strong>Cargo:</strong> ' + escHtml(empInfo.cargo || '-') + '</td><td><strong>Área:</strong> ' + escHtml(empInfo.area || '-') + '</td></tr>' +
-                '<tr><td><strong>Turno:</strong> ' + escHtml(d.turnoNombre) + '</td><td><strong>Período:</strong> ' + escHtml(periodoTxt) + '</td></tr>' +
-                '</table>' +
-                '<table>' +
-                '<tr><td>Días laborables: <strong>' + d.diasLaborables + '</strong></td><td>Días trabajados: <strong>' + d.diasTrabajados + '</strong></td><td>Inasistencias: <strong>' + d.inasistencias + '</strong></td></tr>' +
-                '<tr><td>Horas ordinarias: <strong>' + d.horasOrdinarias + 'h</strong></td><td>Horas nocturnas: <strong>' + d.horasNoctOrdinarias + 'h</strong></td><td>Retardos: <strong>' + d.minutosRetardo + ' min</strong></td></tr>' +
-                '<tr><td>Extra diurna: <strong>' + d.horasExtDiurnas + 'h</strong></td><td>Extra nocturna: <strong>' + d.horasExtNocturnas + 'h</strong></td><td>Feriados: <strong>' + d.horasFeriado + 'h</strong></td></tr>' +
-                '</table>' +
-                '<table>' +
-                '<tr><th>Concepto</th><th class="num">Monto</th></tr>' +
-                '<tr><td>Salario ordinario</td><td class="num">' + formatearMonedaVE(d.montoOrdinario) + '</td></tr>' +
-                '<tr><td>Bono nocturno (Art. 117 LOTTT)</td><td class="num">' + formatearMonedaVE(d.montoBonoNocturno) + '</td></tr>' +
-                '<tr><td>Horas extra diurnas (Art. 118 LOTTT)</td><td class="num">' + formatearMonedaVE(d.montoExtDiurno) + '</td></tr>' +
-                '<tr><td>Horas extra nocturnas (Art. 118+117 LOTTT)</td><td class="num">' + formatearMonedaVE(d.montoExtNocturno) + '</td></tr>' +
-                '<tr><td>Horas trabajadas en feriado (Art. 184 LOTTT)</td><td class="num">' + formatearMonedaVE(d.montoFeriado) + '</td></tr>' +
-                '<tr><td>Bonificaciones adicionales</td><td class="num">' + formatearMonedaVE(d.bonificaciones) + '</td></tr>' +
-                '<tr><td>Deducciones manuales</td><td class="num">-' + formatearMonedaVE(d.deducciones) + '</td></tr>' +
-                '<tr><td>Descuento por retardos</td><td class="num">-' + formatearMonedaVE(d.deducRetardos) + '</td></tr>' +
-                '<tr class="total"><td>TOTAL NETO A PAGAR</td><td class="num">' + formatearMonedaVE(d.totalNeto) + '</td></tr>' +
-                '</table>' +
-                (d.observaciones ? '<p style="font-size:12px;margin-top:8px;"><strong>Observaciones:</strong> ' + escHtml(d.observaciones) + '</p>' : '') +
-                '<div class="firmas"><div class="linea">Firma del Trabajador</div><div class="linea">Por la Empresa</div></div>' +
-                '</div>' +
-                '<div class="no-print" style="text-align:center;margin-top:16px;"><button onclick="window.print()" style="padding:10px 22px;font-size:14px;cursor:pointer;">🖨️ Imprimir</button></div>' +
-                '<script>window.onload=function(){window.print();};<\/script></body></html>';
-            win.document.open();
-            win.document.write(docHtml);
-            win.document.close();
-        }
-
-        // ==================== ÚLTIMO RESUMEN DE PAGO (EMPLEADO) ====================
-        async function cargarUltimaNominaEmpleado() {
-            var cont = document.getElementById('mi-ultima-nomina');
-            cont.innerHTML = '<p class="loading">Consultando...</p>';
-            try {
-                var data = await llamarAppsScript({ accion: 'obtener_ultima_nomina_empleado', usuario: usuarioActual });
-                if (data.exito && data.detalle && data.nomina) {
-                    ultimaNominaEmpleadoGlobal = data;
-                    var n = data.nomina;
-                    var d = data.detalle;
-                    var mon = data.moneda || 'Bs.';
-                    var html = '<div class="resumen-pago">';
-                    html += '<div style="text-align:center;font-size:13px;opacity:0.9;">Período ' + escHtml(n.periodo) + ': ' + escHtml(n.fechaInicio) + ' al ' + escHtml(n.fechaFin) + '</div>';
-                    html += '<div class="total-neto">' + formatearMonedaVE(d.totalNeto, mon) + '</div>';
-                    html += '<div class="fila-dato"><span>Turno:</span><strong>' + escHtml(d.turnoNombre) + '</strong></div>';
-                    html += '<div class="fila-dato"><span>Días trabajados / laborables:</span><strong>' + d.diasTrabajados + ' / ' + d.diasLaborables + '</strong></div>';
-                    html += '<div class="fila-dato"><span>Inasistencias:</span><strong>' + d.inasistencias + '</strong></div>';
-                    html += '<div class="fila-dato"><span>Horas ordinarias / nocturnas:</span><strong>' + d.horasOrdinarias + 'h / ' + d.horasNoctOrdinarias + 'h</strong></div>';
-                    html += '<div class="fila-dato"><span>Horas extra (D / N):</span><strong>' + d.horasExtDiurnas + 'h / ' + d.horasExtNocturnas + 'h</strong></div>';
-                    html += '<div class="fila-dato"><span>Horas feriado:</span><strong>' + d.horasFeriado + 'h</strong></div>';
-                    html += '<div class="fila-dato"><span>Retardos:</span><strong>' + d.minutosRetardo + ' min</strong></div>';
-                    html += '<div class="fila-dato"><span>Salario ordinario:</span><strong>' + formatearMonedaVE(d.montoOrdinario, mon) + '</strong></div>';
-                    html += '<div class="fila-dato"><span>Bono nocturno + Extras + Feriado:</span><strong>' + formatearMonedaVE(d.montoBonoNocturno + d.montoExtDiurno + d.montoExtNocturno + d.montoFeriado, mon) + '</strong></div>';
-                    html += '<div class="fila-dato"><span>Bonificaciones:</span><strong>' + formatearMonedaVE(d.bonificaciones, mon) + '</strong></div>';
-                    html += '<div class="fila-dato"><span>Deducciones y retardos:</span><strong>-' + formatearMonedaVE(d.deducciones + d.deducRetardos, mon) + '</strong></div>';
-                    if (d.observaciones) html += '<div class="fila-dato"><span>Observaciones:</span><strong>' + escHtml(d.observaciones) + '</strong></div>';
-                    html += '<button class="btn-success" onclick="descargarResumenTxt()" style="margin-top:14px;">📤 Guardar resumen como texto (.txt)</button>';
-                    html += '</div>';
-                    cont.innerHTML = html;
-                } else {
-                    ultimaNominaEmpleadoGlobal = null;
-                    cont.innerHTML = '<p class="loading">' + escHtml(data.mensaje || 'No tienes resúmenes de pago disponibles') + '</p>';
-                }
-            } catch (e) {
-                cont.innerHTML = '<p class="error">Error al consultar resumen de pago</p>';
-            }
-        }
-        function descargarResumenTxt() {
-            if (!ultimaNominaEmpleadoGlobal) return;
-            var n = ultimaNominaEmpleadoGlobal.nomina;
-            var d = ultimaNominaEmpleadoGlobal.detalle;
-            var mon = ultimaNominaEmpleadoGlobal.moneda || 'Bs.';
-            var empresa = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre : 'Empresa';
-            var lineas = [
-                '==========================================',
-                empresa.toUpperCase(),
-                'RESUMEN DE PAGO - ' + n.idNomina,
-                '==========================================',
-                'Empleado: ' + d.nombre,
-                'Turno: ' + d.turnoNombre,
-                'Período: ' + n.periodo + ' (' + n.fechaInicio + ' al ' + n.fechaFin + ')',
-                'Procesado: ' + n.fechaProcesado,
-                '------------------------------------------',
-                'Días trabajados: ' + d.diasTrabajados + ' / ' + d.diasLaborables,
-                'Inasistencias: ' + d.inasistencias,
-                'Horas ordinarias: ' + d.horasOrdinarias + ' h',
-                'Horas nocturnas ord.: ' + d.horasNoctOrdinarias + ' h',
-                'Horas extra diurnas: ' + d.horasExtDiurnas + ' h',
-                'Horas extra nocturnas: ' + d.horasExtNocturnas + ' h',
-                'Horas en feriado: ' + d.horasFeriado + ' h',
-                'Retardos: ' + d.minutosRetardo + ' min',
-                '------------------------------------------',
-                'Salario ordinario:      ' + formatearMonedaVE(d.montoOrdinario, mon),
-                'Bono nocturno:          ' + formatearMonedaVE(d.montoBonoNocturno, mon),
-                'Horas extra diurnas:    ' + formatearMonedaVE(d.montoExtDiurno, mon),
-                'Horas extra nocturnas:  ' + formatearMonedaVE(d.montoExtNocturno, mon),
-                'Horas feriado:          ' + formatearMonedaVE(d.montoFeriado, mon),
-                'Bonificaciones:         ' + formatearMonedaVE(d.bonificaciones, mon),
-                'Deducciones:           -' + formatearMonedaVE(d.deducciones, mon),
-                'Descuento retardos:    -' + formatearMonedaVE(d.deducRetardos, mon),
-                '------------------------------------------',
-                'TOTAL NETO A PAGAR:     ' + formatearMonedaVE(d.totalNeto, mon),
-                '=========================================='
-            ];
-            if (d.observaciones) lineas.push('Observaciones: ' + d.observaciones);
-            var blob = new Blob([lineas.join('\r\n')], { type: 'text/plain;charset=utf-8' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = 'Resumen_Pago_' + n.idNomina + '.txt';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
         }
 
         // ==================== CERRAR SESIÓN ====================
