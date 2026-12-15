@@ -107,21 +107,22 @@ function registrarAsistencia(data) {
   const fechaHoyDisplay = Utilities.formatDate(ahora, 'America/Caracas', 'dd/MM/yyyy');
   const horaAhora = Utilities.formatDate(ahora, 'America/Caracas', 'HH:mm:ss');
   const ubicacion = data.lat.toFixed(6) + ', ' + data.lng.toFixed(6);
+  const usuarioBuscado = String(data.usuario || '').trim().toLowerCase();
 
   let filaRegistro = -1;
 
   for (let i = 1; i < datos.length; i++) {
-    const usuarioFila = String(datos[i][1]).trim();
+    const usuarioFila = String(datos[i][1] || '').trim().toLowerCase();
     const fechaFilaRaw = datos[i][3];
 
     let fechaFilaISO = '';
     if (fechaFilaRaw instanceof Date) {
       fechaFilaISO = Utilities.formatDate(fechaFilaRaw, 'America/Caracas', 'yyyy-MM-dd');
     } else {
-      const fechaStr = String(fechaFilaRaw).trim();
-      if (fechaStr.match(/^\d{2}\/\d{2}\/\d{4}$/)) {
-        const partes = fechaStr.split('/');
-        fechaFilaISO = partes[2] + '-' + partes[1] + '-' + partes[0];
+      const fechaStr = String(fechaFilaRaw || '').trim();
+      const matchDMY = fechaStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (matchDMY) {
+        fechaFilaISO = matchDMY[3] + '-' + pad2(parseInt(matchDMY[2], 10)) + '-' + pad2(parseInt(matchDMY[1], 10));
       } else if (fechaStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
         fechaFilaISO = fechaStr;
       } else {
@@ -129,7 +130,7 @@ function registrarAsistencia(data) {
       }
     }
 
-    if (usuarioFila === data.usuario && fechaFilaISO === fechaHoyISO) {
+    if (usuarioFila === usuarioBuscado && fechaFilaISO === fechaHoyISO) {
       filaRegistro = i + 1;
       break;
     }
