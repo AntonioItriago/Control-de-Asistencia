@@ -160,8 +160,7 @@
                 <button class="btn-danger" onclick="iniciarRegistro('salida')">🚪 Salida</button>
             </div>
             <h3>📊 Mi Registro de Hoy</h3>
-            <button onclick="cargarMiRegistro()">🔄 Ver mi registro de hoy</button>
-            <div id="mi-registro-hoy"><p class="loading">Aún no has consultado tu registro</p></div>
+            <div id="mi-registro-hoy"><p class="loading">Cargando...</p></div>
             <button class="btn-secondary" onclick="cerrarSesion()" style="margin-top: 20px;">Cerrar Sesión</button>
             <p id="msg-user" class="exito"></p>
         </div>
@@ -555,6 +554,10 @@
             var f = new Date(ts);
             return String(f.getDate()).padStart(2, '0') + '/' + String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
         }
+        function obtenerFechaHoyDisplay() {
+            var hoy = new Date();
+            return String(hoy.getDate()).padStart(2, '0') + '/' + String(hoy.getMonth() + 1).padStart(2, '0') + '/' + hoy.getFullYear();
+        }
         function formatearHoraCliente(valor) {
             if (!valor || valor === '' || valor === '-') return '-';
             if (typeof valor === 'string' && valor.indexOf('drive.google.com') !== -1) {
@@ -716,7 +719,11 @@
                     tipo: tipoRegistroActual, lat: coordenadasGPS.lat, lng: coordenadasGPS.lng,
                     precision: coordenadasGPS.precision, foto: fotoBase64 || ''
                 });
-                if (data.exito) { msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green'; setTimeout(function() { msg.innerText = ''; }, 5000); }
+                if (data.exito) {
+                    msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
+                    cargarMiRegistro();
+                    setTimeout(function() { msg.innerText = ''; }, 5000);
+                }
                 else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
             } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
         }
@@ -760,6 +767,7 @@
                         document.getElementById('nombre-user').innerText = data.nombre || user;
                         document.getElementById('pantalla-usuario').classList.add('activa');
                         mostrarInfoEmpresaEnPanel();
+                        cargarMiRegistro();
                     }
                 } else { msg.innerText = data.mensaje || 'Error de Acceso'; }
             } catch (error) { msg.innerText = 'Error de conexión con el servidor'; }
@@ -1303,33 +1311,24 @@
             try {
                 var data = await llamarAppsScript({ accion: 'listar_asistencias' });
                 if (data.exito && data.registros) {
-                    var misRegistros = [];
+                    var hoyStr = obtenerFechaHoyDisplay();
+                    var misRegistrosHoy = [];
                     for (var i = 0; i < data.registros.length; i++) {
-                        if (data.registros[i].usuario === usuarioActual) misRegistros.push(data.registros[i]);
+                        if (data.registros[i].usuario === usuarioActual && formatearFechaCliente(data.registros[i].fechaEntrada) === hoyStr) {
+                            misRegistrosHoy.push(data.registros[i]);
+                        }
                     }
-                    if (misRegistros.length === 0) { contenedor.innerHTML = '<p class="loading">No tienes registros aún</p>'; return; }
-                    misRegistros.sort(function(a, b) {
-                        var tsA = fechaATimestamp(a.fechaEntrada) || 0;
-                        var tsB = fechaATimestamp(b.fechaEntrada) || 0;
-                        return tsB - tsA;
-                    });
-                    var miRegistro = misRegistros[0];
-                    var tsRegistro = fechaATimestamp(miRegistro.fechaEntrada);
-                    var ahora = Date.now();
-                    var horasDiferencia = (ahora - tsRegistro) / (1000 * 60 * 60);
-                    if (horasDiferencia > 26) {
-                        contenedor.innerHTML = '<p class="loading">No has registrado entrada hoy. Último registro: ' + formatearFechaCliente(miRegistro.fechaEntrada) + '</p>';
+                    if (misRegistrosHoy.length === 0) {
+                        contenedor.innerHTML = '<p class="loading">No has registrado asistencia hoy (' + hoyStr + ')</p>';
                         return;
                     }
+                    var miRegistro = misRegistrosHoy[misRegistrosHoy.length - 1];
                     var html = '<table><tbody>';
                     html += '<tr><td><strong>📅 Fecha:</strong></td><td>' + formatearFechaCliente(miRegistro.fechaEntrada) + '</td></tr>';
                     html += '<tr><td><strong>✅ Entrada:</strong></td><td>' + formatearHoraCliente(miRegistro.horaEntrada) + '</td></tr>';
                     html += '<tr><td><strong>🍽️ Comida In:</strong></td><td>' + formatearHoraCliente(miRegistro.horaIniRef) + '</td></tr>';
                     html += '<tr><td><strong>☕ Comida Out:</strong></td><td>' + formatearHoraCliente(miRegistro.horaFinRef) + '</td></tr>';
                     html += '<tr><td><strong>🚪 Salida:</strong></td><td>' + formatearHoraCliente(miRegistro.horaSalida) + '</td></tr>';
-                    html += '<tr><td><strong>⏱️ T. Productivo:</strong></td><td>' + formatearHoraCliente(miRegistro.tiempoProductivo) + '</td></tr>';
-                    html += '<tr><td><strong>🎯 Entrada Válida:</strong></td><td>' + (miRegistro.entradaValida === '1' ? '✅ Dentro del perímetro' : (miRegistro.entradaValida === '0' ? '⚠️ Fuera del perímetro' : '-')) + '</td></tr>';
-                    html += '<tr><td><strong>🎯 Salida Válida:</strong></td><td>' + (miRegistro.salidaValida === '1' ? '✅ Dentro del perímetro' : (miRegistro.salidaValida === '0' ? '⚠️ Fuera del perímetro' : '-')) + '</td></tr>';
                     html += '</tbody></table>';
                     contenedor.innerHTML = html;
                 } else { contenedor.innerHTML = '<p class="loading">No hay registros</p>'; }
