@@ -78,9 +78,16 @@
         .requisitos-pass li.no-cumplido { color: #dc3545; }
         .modal-buttons { display: flex; gap: 8px; margin-top: 12px; position: sticky; bottom: 0; background: white; padding: 10px 0 0 0; }
         .modal-buttons button { flex: 1; padding: 10px; font-size: 14px; margin-top: 0; }
-        #video { width: 100%; max-width: 400px; border-radius: 8px; }
+        .camara-stage { position: relative; width: 100%; max-width: 400px; margin: 0 auto; border-radius: 8px; overflow: hidden; background: #000; }
+        #video { width: 100%; display: block; border-radius: 8px; transform: scaleX(-1); }
+        #overlay-facial { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transform: scaleX(-1); }
         #canvas { display: none; }
         #foto-preview { width: 100%; max-width: 400px; border-radius: 8px; margin-top: 10px; }
+        .liveness-panel { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 10px 12px; margin-top: 10px; text-align: left; font-size: 12px; }
+        .liveness-estado { font-weight: 700; color: #007bff; margin-bottom: 6px; }
+        .liveness-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; }
+        .liveness-checks .ok { color: #28a745; font-weight: 600; }
+        .liveness-checks .fail { color: #dc3545; }
         .filtros-container { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 15px; }
         .filtros-container select, .filtros-container input[type="date"] { padding: 10px; font-size: 14px; border: 1px solid #ddd; border-radius: 6px; width: 100%; }
         .filtros-container label { font-size: 13px; color: #555; }
@@ -152,7 +159,7 @@
                 <h3>📍 Registrar Jornada</h3>
                 <button class="btn-cambiar-pass" onclick="mostrarModalCambiarPass()">🔑 Cambiar Contraseña</button>
             </div>
-            <p style="text-align: center; color: #666; font-size: 14px; margin-bottom: 15px;">GPS obligatorio para todos los registros. Cámara obligatoria para Entrada y Salida.</p>
+            <p style="text-align: center; color: #666; font-size: 14px; margin-bottom: 15px;">GPS obligatorio para todos los registros. Cámara con validación facial obligatoria para Entrada y Salida.</p>
             <div class="grid-4">
                 <button class="btn-success" onclick="iniciarRegistro('entrada')">✅ Entrada</button>
                 <button class="btn-warning" onclick="iniciarRegistro('comida-in')">🍽️ Comida In</button>
@@ -188,7 +195,6 @@
                 <button class="btn-cambiar-pass-admin" onclick="mostrarModalCambiarPassAdmin()">🔑 Cambiar Contraseña</button>
             </div>
 
-            <!-- NAV TABS -->
             <div class="nav-tabs">
                 <div class="nav-tab activa" id="tab-empleados" onclick="navegarSeccion('sec-empleados')">👥 Empleados</div>
                 <div class="nav-tab" id="tab-asistencias" onclick="navegarSeccion('sec-asistencias')">📊 Asistencias</div>
@@ -196,7 +202,6 @@
                 <div class="nav-tab" id="tab-empresa" onclick="navegarSeccion('sec-empresa')">🏢 Empresa</div>
             </div>
 
-            <!-- ===== SECCIÓN EMPLEADOS ===== -->
             <div id="sec-empleados" class="seccion-admin activa">
                 <h3>➕ Registrar Nuevo Empleado</h3>
                 <div class="grid-2">
@@ -237,7 +242,6 @@
                 </div>
             </div>
 
-            <!-- ===== SECCIÓN ASISTENCIAS ===== -->
             <div id="sec-asistencias" class="seccion-admin">
                 <h3>📊 Registros de Asistencia</h3>
                 <div class="filtros-container">
@@ -263,7 +267,6 @@
                 <div id="tabla-asistencias"><p class="loading">Haz clic en "Cargar Registros" para ver</p></div>
             </div>
 
-            <!-- ===== SECCIÓN TURNOS ===== -->
             <div id="sec-turnos" class="seccion-admin">
                 <h3>➕ Crear Turno</h3>
                 <div class="grid-2">
@@ -292,7 +295,6 @@
                 <div id="tabla-turnos"><p class="loading">Haz clic en "Actualizar Lista" para cargar</p></div>
             </div>
 
-            <!-- ===== SECCIÓN EMPRESA ===== -->
             <div id="sec-empresa" class="seccion-admin">
                 <h3>🏢 Datos de la Empresa</h3>
                 <button onclick="cargarDatosEmpresa()" style="margin-bottom: 10px;">🔄 Cargar datos actuales</button>
@@ -326,14 +328,8 @@
             <div class="modal-content" style="text-align:left;">
                 <h3>📅 Emitir Listado del Personal por Fechas</h3>
                 <p style="font-size:13px;color:#666;margin-bottom:12px;">Selecciona el rango de fechas para consultar las fechas trabajadas, horas trabajadas y horas extras registradas de cada empleado.</p>
-                <div class="form-group">
-                    <label>📅 Fecha Inicio:</label>
-                    <input type="date" id="rep-fecha-inicio">
-                </div>
-                <div class="form-group">
-                    <label>📅 Fecha Fin:</label>
-                    <input type="date" id="rep-fecha-fin">
-                </div>
+                <div class="form-group"><label>📅 Fecha Inicio:</label><input type="date" id="rep-fecha-inicio"></div>
+                <div class="form-group"><label>📅 Fecha Fin:</label><input type="date" id="rep-fecha-fin"></div>
                 <p id="msg-reporte-personal" class="error"></p>
                 <div class="modal-buttons">
                     <button onclick="generarReportePersonal()" class="btn-success" id="btn-generar-reporte-personal">📊 Generar Listado</button>
@@ -432,15 +428,28 @@
         <div id="modal-camara" class="modal">
             <div class="modal-content">
                 <h3>📷 Capturar Foto</h3>
-                <video id="video" autoplay playsinline></video>
+                <div class="camara-stage">
+                    <video id="video" autoplay playsinline muted></video>
+                    <canvas id="overlay-facial"></canvas>
+                </div>
                 <canvas id="canvas"></canvas>
                 <img id="foto-preview" style="display: none;">
+                <div class="liveness-panel" id="liveness-panel">
+                    <div class="liveness-estado" id="liveness-estado">⏳ Iniciando validación facial...</div>
+                    <div class="liveness-checks">
+                        <div id="chk-rostro" class="fail">❌ 1 solo rostro</div>
+                        <div id="chk-tamano" class="fail">❌ Tamaño encuadre</div>
+                        <div id="chk-centrado" class="fail">❌ Centrado y estable</div>
+                        <div id="chk-parpadeo" class="fail">❌ Parpadeo en vivo</div>
+                    </div>
+                </div>
+                <p id="msg-camara" class="error"></p>
                 <div class="modal-buttons">
-                    <button onclick="capturarFoto()" id="btn-capturar">📸 Capturar</button>
+                    <button onclick="capturarFoto()" id="btn-capturar" disabled>📸 Capturar</button>
                     <button onclick="cancelarFoto()" class="btn-secondary">❌ Cancelar</button>
                 </div>
                 <div class="modal-buttons" id="btns-confirmar" style="display: none;">
-                    <button onclick="confirmarFoto()" class="btn-success">✅ Usar Foto</button>
+                    <button onclick="confirmarFoto()" id="btn-confirmar-foto" class="btn-success" disabled>✅ Usar Foto</button>
                     <button onclick="retomarFoto()" class="btn-warning">🔄 Retomar</button>
                 </div>
             </div>
@@ -478,8 +487,20 @@
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
+    <script type="module">
+        import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
         const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbyQbUTVNd-yiG17x7AUOp8ko5LZlqGF4eDIc3L1TOuJTCStpMVmdGeXqmgX8WgvpYwo/exec";
+
+        const LIVENESS_CONFIG = {
+            minFaceWidthRatio: 0.24,
+            minFaceHeightRatio: 0.28,
+            maxCenterOffset: 0.16,
+            stableMsRequired: 900,
+            maxJitterPx: 18,
+            blinkClosedThreshold: 0.34,
+            blinkOpenThreshold: 0.45
+        };
 
         let usuarioActual = null;
         let nombreUsuarioActual = null;
@@ -499,31 +520,281 @@
         let empleadosGlobal = [];
         let reportePersonalActual = null;
 
-        // ==================== NAVEGACIÓN ADMIN ====================
-        function navegarSeccion(idSeccion) {
-            document.querySelectorAll('.seccion-admin').forEach(function(s) { s.classList.remove('activa'); });
-            document.querySelectorAll('.nav-tab').forEach(function(t) { t.classList.remove('activa'); });
-            var sec = document.getElementById(idSeccion);
-            if (sec) sec.classList.add('activa');
-            var tabId = idSeccion.replace('sec-', 'tab-');
-            var tab = document.getElementById(tabId);
-            if (tab) tab.classList.add('activa');
-            if (idSeccion === 'sec-turnos') cargarTurnos();
-            if (idSeccion === 'sec-empresa' && mapaEmpresa) {
-                setTimeout(function() { mapaEmpresa.invalidateSize(); }, 200);
+        let faceLandmarker = null;
+        let faceLandmarkerLoading = null;
+        let rafId = null;
+        let lastVideoTime = -1;
+        let validacionFacialCompleta = false;
+        let fotoValidadaEnVivo = false;
+        let estadoLiveness = {
+            unSoloRostro: false,
+            tamanoOk: false,
+            centradoEstable: false,
+            parpadeoDetectado: false,
+            ojoCerradoVisto: false,
+            estableDesde: null,
+            ultimoCentro: null,
+            mirandoAlFrente: false
+        };
+
+        function setCheckUI(id, ok, textoOk, textoFail) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.className = ok ? 'ok' : 'fail';
+            el.innerText = (ok ? '✅ ' : '❌ ') + (ok ? textoOk : textoFail);
+        }
+
+        function resetearEstadoLiveness(mensaje) {
+            validacionFacialCompleta = false;
+            fotoValidadaEnVivo = false;
+            fotoBase64 = null;
+            estadoLiveness = {
+                unSoloRostro: false,
+                tamanoOk: false,
+                centradoEstable: false,
+                parpadeoDetectado: false,
+                ojoCerradoVisto: false,
+                estableDesde: null,
+                ultimoCentro: null,
+                mirandoAlFrente: false
+            };
+            setCheckUI('chk-rostro', false, '1 solo rostro', '1 solo rostro');
+            setCheckUI('chk-tamano', false, 'Encuadre OK', 'Tamaño encuadre');
+            setCheckUI('chk-centrado', false, 'Centrado y estable', 'Centrado y estable');
+            setCheckUI('chk-parpadeo', false, 'Parpadeo OK', 'Parpadeo en vivo');
+            const estadoEl = document.getElementById('liveness-estado');
+            if (estadoEl) estadoEl.innerText = mensaje || '⏳ Validando rostro...';
+            const btnCap = document.getElementById('btn-capturar');
+            if (btnCap) btnCap.disabled = true;
+            const btnConf = document.getElementById('btn-confirmar-foto');
+            if (btnConf) btnConf.disabled = true;
+            const msgCam = document.getElementById('msg-camara');
+            if (msgCam) msgCam.innerText = '';
+            const overlay = document.getElementById('overlay-facial');
+            if (overlay) {
+                const ctx = overlay.getContext('2d');
+                ctx.clearRect(0, 0, overlay.width, overlay.height);
             }
         }
+
+        async function asegurarFaceLandmarker() {
+            if (faceLandmarker) return faceLandmarker;
+            if (!faceLandmarkerLoading) {
+                faceLandmarkerLoading = (async () => {
+                    const vision = await FilesetResolver.forVisionTasks(
+                        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+                    );
+                    faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+                        baseOptions: {
+                            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+                            delegate: "GPU"
+                        },
+                        runningMode: "VIDEO",
+                        numFaces: 3,
+                        outputFaceBlendshapes: true
+                    });
+                    return faceLandmarker;
+                })().catch(err => {
+                    faceLandmarkerLoading = null;
+                    throw err;
+                });
+            }
+            return faceLandmarkerLoading;
+        }
+
+        function evaluarLandmarksRostro(landmarks, blendshapes, width, height) {
+            let minX = 1, maxX = 0, minY = 1, maxY = 0;
+            for (let i = 0; i < landmarks.length; i++) {
+                const p = landmarks[i];
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+            }
+            const boxW = maxX - minX;
+            const boxH = maxY - minY;
+            const cx = (minX + maxX) / 2;
+            const cy = (minY + maxY) / 2;
+
+            const tamanoOk = boxW >= LIVENESS_CONFIG.minFaceWidthRatio && boxH >= LIVENESS_CONFIG.minFaceHeightRatio;
+            const centradoAhora = Math.abs(cx - 0.5) <= LIVENESS_CONFIG.maxCenterOffset &&
+                                  Math.abs(cy - 0.48) <= LIVENESS_CONFIG.maxCenterOffset;
+
+            // Orientación frontal aproximada usando nariz y pómulos externos
+            const nose = landmarks[1];
+            const leftCheek = landmarks[234];
+            const rightCheek = landmarks[454];
+            let mirandoFrente = false;
+            if (nose && leftCheek && rightCheek) {
+                const distLeft = Math.abs(nose.x - leftCheek.x);
+                const distRight = Math.abs(nose.x - rightCheek.x);
+                const ratio = Math.min(distLeft, distRight) / Math.max(distLeft, distRight || 0.0001);
+                mirandoFrente = ratio >= 0.52;
+            }
+
+            // Estabilidad por jitter entre cuadros
+            const pxCentro = { x: cx * width, y: cy * height };
+            let estableFrame = false;
+            if (estadoLiveness.ultimoCentro) {
+                const dx = pxCentro.x - estadoLiveness.ultimoCentro.x;
+                const dy = pxCentro.y - estadoLiveness.ultimoCentro.y;
+                const dist = Math.hypot(dx, dy);
+                estableFrame = dist <= LIVENESS_CONFIG.maxJitterPx;
+            }
+            estadoLiveness.ultimoCentro = pxCentro;
+
+            const now = performance.now();
+            if (tamanoOk && centradoAhora && mirandoFrente && estableFrame) {
+                if (!estadoLiveness.estableDesde) estadoLiveness.estableDesde = now;
+            } else {
+                estadoLiveness.estableDesde = null;
+            }
+            estadoLiveness.centradoEstable = Boolean(
+                estadoLiveness.estableDesde && (now - estadoLiveness.estableDesde >= LIVENESS_CONFIG.stableMsRequired)
+            );
+
+            // Detección de parpadeo con blendshapes
+            let blinkL = 0, blinkR = 0;
+            if (blendshapes && blendshapes.length > 0 && blendshapes[0].categories) {
+                for (const c of blendshapes[0].categories) {
+                    if (c.categoryName === 'eyeBlinkLeft') blinkL = c.score;
+                    if (c.categoryName === 'eyeBlinkRight') blinkR = c.score;
+                }
+            }
+            const blinkScore = Math.max(blinkL, blinkR);
+            if (blinkScore >= LIVENESS_CONFIG.blinkClosedThreshold) {
+                estadoLiveness.ojoCerradoVisto = true;
+            } else if (estadoLiveness.ojoCerradoVisto && blinkScore <= LIVENESS_CONFIG.blinkOpenThreshold) {
+                estadoLiveness.parpadeoDetectado = true;
+            }
+
+            return {
+                minX, maxX, minY, maxY,
+                tamanoOk,
+                centradoAhora,
+                mirandoFrente,
+                blinkScore
+            };
+        }
+
+        function dibujarGuiaFacial(overlay, box, okTodo) {
+            const ctx = overlay.getContext('2d');
+            ctx.clearRect(0, 0, overlay.width, overlay.height);
+            if (!box) return;
+            const x = box.minX * overlay.width;
+            const y = box.minY * overlay.height;
+            const w = (box.maxX - box.minX) * overlay.width;
+            const h = (box.maxY - box.minY) * overlay.height;
+            ctx.strokeStyle = okTodo ? '#28a745' : '#ffc107';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, w, h);
+        }
+
+        function detenerBucleFacial() {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            lastVideoTime = -1;
+        }
+
+        async function iniciarBucleFacial() {
+            detenerBucleFacial();
+            const video = document.getElementById('video');
+            const overlay = document.getElementById('overlay-facial');
+            const estadoEl = document.getElementById('liveness-estado');
+            const btnCap = document.getElementById('btn-capturar');
+
+            try {
+                estadoEl.innerText = '⏳ Cargando detector facial...';
+                const detector = await asegurarFaceLandmarker();
+
+                const loop = () => {
+                    if (!streamCamara || document.getElementById('modal-camara').style.display !== 'block') return;
+                    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+                        lastVideoTime = video.currentTime;
+                        if (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight) {
+                            overlay.width = video.videoWidth || 640;
+                            overlay.height = video.videoHeight || 480;
+                        }
+
+                        const res = detector.detectForVideo(video, performance.now());
+                        const faces = res.faceLandmarks || [];
+                        const unSolo = faces.length === 1;
+                        estadoLiveness.unSoloRostro = unSolo;
+
+                        if (faces.length === 0) {
+                            estadoLiveness.estableDesde = null;
+                            estadoLiveness.centradoEstable = false;
+                            dibujarGuiaFacial(overlay, null, false);
+                            setCheckUI('chk-rostro', false, '1 solo rostro', 'Sin rostro');
+                            setCheckUI('chk-tamano', false, 'Encuadre OK', 'Tamaño encuadre');
+                            setCheckUI('chk-centrado', false, 'Centrado y estable', 'Centrado y estable');
+                            estadoEl.innerText = '⚠️ Coloca tu rostro frente a la cámara.';
+                        } else if (faces.length > 1) {
+                            estadoLiveness.estableDesde = null;
+                            estadoLiveness.centradoEstable = false;
+                            dibujarGuiaFacial(overlay, null, false);
+                            setCheckUI('chk-rostro', false, '1 solo rostro', '2+ rostros');
+                            estadoEl.innerText = '❌ Se detectaron varias personas. Solo debe haber 1 rostro.';
+                        } else {
+                            const evalRes = evaluarLandmarksRostro(faces[0], res.faceBlendshapes, overlay.width, overlay.height);
+                            setCheckUI('chk-rostro', true, '1 solo rostro', '1 solo rostro');
+                            setCheckUI('chk-tamano', evalRes.tamanoOk, 'Encuadre OK', 'Acércate más');
+                            setCheckUI('chk-centrado', estadoLiveness.centradoEstable && evalRes.mirandoFrente, 'Centrado y estable', 'Mira al centro');
+                            setCheckUI('chk-parpadeo', estadoLiveness.parpadeoDetectado, 'Parpadeo OK', 'Parpadea');
+
+                            const listo = evalRes.tamanoOk && evalRes.centradoAhora && evalRes.mirandoFrente &&
+                                          estadoLiveness.centradoEstable && estadoLiveness.parpadeoDetectado;
+                            dibujarGuiaFacial(overlay, evalRes, listo);
+                            validacionFacialCompleta = listo;
+
+                            if (listo) {
+                                estadoEl.innerText = '✅ Validación completada. Ya puedes capturar.';
+                            } else if (!evalRes.tamanoOk) {
+                                estadoEl.innerText = '📏 Acércate un poco más a la cámara.';
+                            } else if (!evalRes.mirandoFrente || !evalRes.centradoAhora) {
+                                estadoEl.innerText = '🎯 Mira directo al centro de la cámara.';
+                            } else if (!estadoLiveness.centradoEstable) {
+                                estadoEl.innerText = '🛑 Mantén el rostro quieto un momento...';
+                            } else {
+                                estadoEl.innerText = '👁️ Parpadea una vez para confirmar que estás en vivo.';
+                            }
+                        }
+                        btnCap.disabled = !validacionFacialCompleta;
+                    }
+                    rafId = requestAnimationFrame(loop);
+                };
+                rafId = requestAnimationFrame(loop);
+            } catch (e) {
+                console.error('Error MediaPipe:', e);
+                validacionFacialCompleta = false;
+                btnCap.disabled = true;
+                estadoEl.innerText = '❌ No se pudo cargar la validación facial. Revisa tu conexión.';
+            }
+        }
+
+        // ==================== NAVEGACIÓN ADMIN ====================
+        window.navegarSeccion = function(idSeccion) {
+            document.querySelectorAll('.seccion-admin').forEach(s => s.classList.remove('activa'));
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('activa'));
+            const sec = document.getElementById(idSeccion);
+            if (sec) sec.classList.add('activa');
+            const tab = document.getElementById(idSeccion.replace('sec-', 'tab-'));
+            if (tab) tab.classList.add('activa');
+            if (idSeccion === 'sec-turnos') cargarTurnos();
+            if (idSeccion === 'sec-empresa' && mapaEmpresa) setTimeout(() => mapaEmpresa.invalidateSize(), 200);
+        };
         function escHtml(str) {
             return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
         }
 
-        // ==================== UTILIDADES ====================
-        function togglePassword() {
+        window.togglePassword = function() {
             const inputPass = document.getElementById('password');
             const btnOjo = document.getElementById('btn-ojo');
             if (inputPass.type === 'password') { inputPass.type = 'text'; btnOjo.innerText = '🙈'; }
             else { inputPass.type = 'password'; btnOjo.innerText = '👁️'; }
-        }
+        };
         async function llamarAppsScript(datos) {
             const respuesta = await fetch(URL_APPS_SCRIPT, {
                 method: 'POST',
@@ -531,216 +802,212 @@
                 body: JSON.stringify(datos),
                 redirect: 'follow'
             });
-            const texto = await respuesta.text();
-            return JSON.parse(texto);
+            return JSON.parse(await respuesta.text());
         }
 
-        // ==================== FORMATEAR FECHAS Y HORAS ====================
         function fechaATimestamp(valor) {
             if (!valor) return null;
-            var s = String(valor).trim();
-            if (s === '' || s === '-') return null;
-            var m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            const s = String(valor).trim();
+            if (!s || s === '-') return null;
+            let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
             if (m) return new Date(+m[3], +m[2] - 1, +m[1]).getTime();
             m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
             if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
-            var f = new Date(s);
-            if (!isNaN(f.getTime())) return new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime();
-            return null;
+            const f = new Date(s);
+            return !isNaN(f.getTime()) ? new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime() : null;
         }
         function formatearFechaCliente(valor) {
-            var ts = fechaATimestamp(valor);
+            const ts = fechaATimestamp(valor);
             if (ts === null) return '-';
-            var f = new Date(ts);
+            const f = new Date(ts);
             return String(f.getDate()).padStart(2, '0') + '/' + String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
         }
         function obtenerFechaHoyDisplay() {
-            var hoy = new Date();
+            const hoy = new Date();
             return String(hoy.getDate()).padStart(2, '0') + '/' + String(hoy.getMonth() + 1).padStart(2, '0') + '/' + hoy.getFullYear();
         }
         function formatearHoraCliente(valor) {
             if (!valor || valor === '' || valor === '-') return '-';
-            if (typeof valor === 'string' && valor.indexOf('drive.google.com') !== -1) {
-                return '<a href="' + valor + '" target="_blank" style="color: #007bff;">📷 Ver foto</a>';
-            }
+            if (typeof valor === 'string' && valor.indexOf('drive.google.com') !== -1) return '<a href="' + valor + '" target="_blank" style="color: #007bff;">📷 Ver foto</a>';
             if (/^\d{2}:\d{2}:\d{2}$/.test(valor)) return valor;
             try {
-                var fecha = new Date(valor);
+                const fecha = new Date(valor);
                 if (isNaN(fecha.getTime())) return valor;
                 return String(fecha.getHours()).padStart(2, '0') + ':' + String(fecha.getMinutes()).padStart(2, '0') + ':' + String(fecha.getSeconds()).padStart(2, '0');
             } catch (e) { return valor; }
         }
 
-        // ==================== INFO EMPRESA EN LOGIN ====================
         async function cargarInfoEmpresaLogin() {
             try {
-                var data = await llamarAppsScript({ accion: 'obtener_empresa' });
+                const data = await llamarAppsScript({ accion: 'obtener_empresa' });
                 if (data.exito && data.empresa) {
                     infoEmpresaGlobal = data.empresa;
                     if (data.empresa.nombre) document.getElementById('login-titulo').innerText = '🏢 ' + data.empresa.nombre;
                     if (data.empresa.slogan) document.getElementById('login-slogan').innerText = '"' + data.empresa.slogan + '"';
                     if (data.empresa.direccion) document.getElementById('login-direccion').innerText = data.empresa.direccion;
                 }
-            } catch (error) {
-                console.error('Error al cargar info empresa:', error);
-            }
+            } catch (error) { console.error('Error al cargar info empresa:', error); }
         }
         function mostrarInfoEmpresaEnPanel() {
-            if (infoEmpresaGlobal) {
-                var sloganDiv = document.getElementById('user-slogan');
-                if (sloganDiv && infoEmpresaGlobal.slogan) sloganDiv.innerText = '"' + infoEmpresaGlobal.slogan + '"';
+            if (infoEmpresaGlobal && infoEmpresaGlobal.slogan) {
+                const sloganDiv = document.getElementById('user-slogan');
+                if (sloganDiv) sloganDiv.innerText = '"' + infoEmpresaGlobal.slogan + '"';
             }
             mostrarBloqueInstalacionOSlogan();
         }
-
-        // ==================== BLOQUE INSTALACIÓN / SLOGAN ====================
         function mostrarBloqueInstalacionOSlogan() {
-            var contenedor = document.getElementById('bloque-instalacion-o-slogan');
+            const contenedor = document.getElementById('bloque-instalacion-o-slogan');
             if (!contenedor) return;
-            var esPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            const esPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
             if (esPWA) {
-                var nombreEmpresa = infoEmpresaGlobal ? infoEmpresaGlobal.nombre : 'Mi Empresa';
-                var direccion = (infoEmpresaGlobal && infoEmpresaGlobal.direccion) ? infoEmpresaGlobal.direccion : '';
-                var htmlDireccion = direccion ? '<div style="font-size: 13px; margin-top: 6px; opacity: 0.9;">📍 ' + direccion + '</div>' : '';
-                contenedor.innerHTML = '<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);">' +
-                    '<div style="font-size: 28px; margin-bottom: 6px;">🏢</div>' +
-                    '<div style="font-size: 18px; font-weight: 700;">' + nombreEmpresa + '</div>' +
-                    htmlDireccion +
-                    '</div>';
+                const nombreEmpresa = infoEmpresaGlobal ? infoEmpresaGlobal.nombre : 'Mi Empresa';
+                const direccion = (infoEmpresaGlobal && infoEmpresaGlobal.direccion) ? infoEmpresaGlobal.direccion : '';
+                const htmlDireccion = direccion ? '<div style="font-size: 13px; margin-top: 6px; opacity: 0.9;">📍 ' + direccion + '</div>' : '';
+                contenedor.innerHTML = '<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center;"><div style="font-size: 28px; margin-bottom: 6px;">🏢</div><div style="font-size: 18px; font-weight: 700;">' + nombreEmpresa + '</div>' + htmlDireccion + '</div>';
             } else {
                 contenedor.innerHTML = '<button class="btn-install" onclick="instalarApp()" style="background-color: #6f42c1; margin-bottom: 0; display: block; width: 100%;">📱 Instalar Aplicación en este dispositivo</button>';
             }
         }
 
-        // ==================== INSTALAR APP ====================
-        window.addEventListener('beforeinstallprompt', function(e) {
-            e.preventDefault();
-            deferredPrompt = e;
-        });
-        async function instalarApp() {
+        window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
+        window.instalarApp = async function() {
             if (deferredPrompt) {
                 deferredPrompt.prompt();
                 const choiceResult = await deferredPrompt.userChoice;
                 if (choiceResult.outcome === 'accepted') {
                     deferredPrompt = null;
-                    var btn = document.getElementById('bloque-instalacion-o-slogan');
+                    const btn = document.getElementById('bloque-instalacion-o-slogan');
                     if (btn) btn.innerHTML = '';
                 }
             } else {
-                const esAndroid = /android/i.test(navigator.userAgent);
-                const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-                let instrucciones = '';
-                if (esIOS) instrucciones = '📱 iOS:\n1. Toca "Compartir" (⬆️)\n2. "Añadir a pantalla de inicio"\n3. Toca "Añadir"';
-                else if (esAndroid) instrucciones = '📱 Android:\n1. Toca el menú (⋮) arriba a la derecha\n2. "Instalar aplicación"\n3. Confirma';
-                else instrucciones = '💻 Escritorio:\n1. Haz clic en el ícono de instalación en la barra de direcciones\n2. "Instalar"\n3. Confirma';
-                alert(instrucciones);
+                alert('Instala la app desde el menú de tu navegador.');
             }
-        }
+        };
 
-        // ==================== GPS ====================
         function obtenerGPS() {
-            return new Promise(function(resolve, reject) {
+            return new Promise((resolve, reject) => {
                 if (!navigator.geolocation) { reject({ error: 'Geolocalización no soportada', bloqueante: true }); return; }
                 navigator.geolocation.getCurrentPosition(
-                    function(position) { resolve({ lat: position.coords.latitude, lng: position.coords.longitude, precision: position.coords.accuracy }); },
-                    function(error) {
-                        var mensaje = '❌ Error al obtener ubicación.';
-                        if (error.code === error.PERMISSION_DENIED) mensaje = '❌ Debes autorizar el GPS.';
-                        else if (error.code === error.POSITION_UNAVAILABLE) mensaje = '⚠️ Ubicación no disponible.';
-                        else if (error.code === error.TIMEOUT) mensaje = '⏱️ Tiempo agotado.';
-                        reject({ error: mensaje, bloqueante: true });
-                    },
+                    pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy }),
+                    err => reject({ error: err.code === err.PERMISSION_DENIED ? '❌ Debes autorizar el GPS.' : '❌ Error al obtener ubicación.', bloqueante: true }),
                     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
                 );
             });
         }
-
         function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
-            var R = 6371000;
-            var toRad = function(deg) { return deg * Math.PI / 180; };
-            var dLat = toRad(lat2 - lat1);
-            var dLon = toRad(lon2 - lon1);
-            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return R * c;
+            const R = 6371000, toRad = d => d * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
-        // ==================== CÁMARA ====================
         async function iniciarCamara() {
             try {
                 streamCamara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-                var video = document.getElementById('video');
+                const video = document.getElementById('video');
                 video.srcObject = streamCamara;
                 document.getElementById('modal-camara').style.display = 'block';
                 document.getElementById('btn-capturar').style.display = 'block';
                 document.getElementById('btns-confirmar').style.display = 'none';
                 document.getElementById('foto-preview').style.display = 'none';
-                document.getElementById('video').style.display = 'block';
+                document.querySelector('.camara-stage').style.display = 'block';
+                document.getElementById('liveness-panel').style.display = 'block';
+                resetearEstadoLiveness('⏳ Iniciando validación facial...');
+                await iniciarBucleFacial();
             } catch (error) {
                 throw { error: '❌ Debes autorizar la cámara.', bloqueante: true };
             }
         }
-        function capturarFoto() {
-            var video = document.getElementById('video');
-            var canvas = document.getElementById('canvas');
-            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        window.capturarFoto = function() {
+            const msgCam = document.getElementById('msg-camara');
+            if (!validacionFacialCompleta) {
+                msgCam.innerText = '❌ Completa la validación facial en vivo (1 rostro, encuadre, centrado y parpadeo).';
+                return;
+            }
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
             canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
             fotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
+            fotoValidadaEnVivo = true;
+            detenerBucleFacial();
+
             document.getElementById('foto-preview').src = fotoBase64;
             document.getElementById('foto-preview').style.display = 'block';
-            document.getElementById('video').style.display = 'none';
+            document.querySelector('.camara-stage').style.display = 'none';
+            document.getElementById('liveness-panel').style.display = 'none';
             document.getElementById('btn-capturar').style.display = 'none';
             document.getElementById('btns-confirmar').style.display = 'flex';
-        }
-        function cancelarFoto() { detenerCamara(); document.getElementById('modal-camara').style.display = 'none'; fotoBase64 = null; }
-        function retomarFoto() {
+            document.getElementById('btn-confirmar-foto').disabled = false;
+        };
+        window.cancelarFoto = function() {
+            detenerCamara();
+            resetearEstadoLiveness('');
+            document.getElementById('modal-camara').style.display = 'none';
+        };
+        window.retomarFoto = async function() {
             document.getElementById('foto-preview').style.display = 'none';
-            document.getElementById('video').style.display = 'block';
+            document.querySelector('.camara-stage').style.display = 'block';
+            document.getElementById('liveness-panel').style.display = 'block';
             document.getElementById('btn-capturar').style.display = 'block';
             document.getElementById('btns-confirmar').style.display = 'none';
-            fotoBase64 = null;
-        }
-        function confirmarFoto() { detenerCamara(); document.getElementById('modal-camara').style.display = 'none'; procesarRegistroConDatos(); }
+            resetearEstadoLiveness('⏳ Revalidando rostro en vivo...');
+            await iniciarBucleFacial();
+        };
+        window.confirmarFoto = function() {
+            if (!validacionFacialCompleta || !fotoValidadaEnVivo || !fotoBase64 || fotoBase64.length < 100) {
+                fotoBase64 = null;
+                document.getElementById('msg-camara').innerText = '❌ Foto bloqueada: debes completar la validación facial en vivo.';
+                return;
+            }
+            detenerCamara();
+            document.getElementById('modal-camara').style.display = 'none';
+            procesarRegistroConDatos();
+        };
         function detenerCamara() {
-            if (streamCamara) { streamCamara.getTracks().forEach(function(t) { t.stop(); }); streamCamara = null; }
+            detenerBucleFacial();
+            if (streamCamara) { streamCamara.getTracks().forEach(t => t.stop()); streamCamara = null; }
         }
 
-        // ==================== REGISTRO ====================
-        async function iniciarRegistro(tipo) {
-            tipoRegistroActual = tipo; fotoBase64 = null; coordenadasGPS = null;
-            var msg = document.getElementById('msg-user');
+        window.iniciarRegistro = async function(tipo) {
+            tipoRegistroActual = tipo; fotoBase64 = null; fotoValidadaEnVivo = false; validacionFacialCompleta = false; coordenadasGPS = null;
+            const msg = document.getElementById('msg-user');
             msg.innerText = '📍 Obteniendo ubicación GPS...'; msg.style.color = 'blue';
             try {
                 coordenadasGPS = await obtenerGPS();
                 if (tipo === 'entrada' || tipo === 'salida') {
                     if (!infoEmpresaGlobal || !infoEmpresaGlobal.latitud || !infoEmpresaGlobal.longitud) {
-                        var dataEmp = await llamarAppsScript({ accion: 'obtener_empresa' });
-                        if (dataEmp.exito && dataEmp.empresa) {
-                            infoEmpresaGlobal = dataEmp.empresa;
-                        }
+                        const dataEmp = await llamarAppsScript({ accion: 'obtener_empresa' });
+                        if (dataEmp.exito && dataEmp.empresa) infoEmpresaGlobal = dataEmp.empresa;
                     }
-                    var latEmp = infoEmpresaGlobal ? parseFloat(infoEmpresaGlobal.latitud) : NaN;
-                    var lngEmp = infoEmpresaGlobal ? parseFloat(infoEmpresaGlobal.longitud) : NaN;
+                    const latEmp = infoEmpresaGlobal ? parseFloat(infoEmpresaGlobal.latitud) : NaN;
+                    const lngEmp = infoEmpresaGlobal ? parseFloat(infoEmpresaGlobal.longitud) : NaN;
                     if (!isNaN(latEmp) && !isNaN(lngEmp)) {
-                        var distancia = calcularDistanciaMetros(coordenadasGPS.lat, coordenadasGPS.lng, latEmp, lngEmp);
+                        const distancia = calcularDistanciaMetros(coordenadasGPS.lat, coordenadasGPS.lng, latEmp, lngEmp);
                         if (distancia > 100) {
                             throw { error: '❌ No se puede guardar el registro por no estar en el lugar de trabajo (distancia: ' + Math.round(distancia) + ' m, máximo permitido: 100 m).', bloqueante: true };
                         }
                     }
-                    msg.innerText = '📷 Abriendo cámara...'; await iniciarCamara();
-                } else { await procesarRegistroConDatos(); }
+                    msg.innerText = '📷 Abriendo cámara...';
+                    await iniciarCamara();
+                } else {
+                    await procesarRegistroConDatos();
+                }
             } catch (error) {
                 msg.innerText = error.error; msg.style.color = 'red';
-                if (error.bloqueante) setTimeout(function() { alert(error.error); }, 100);
+                if (error.bloqueante) setTimeout(() => alert(error.error), 100);
             }
-        }
+        };
         async function procesarRegistroConDatos() {
-            var msg = document.getElementById('msg-user');
+            const msg = document.getElementById('msg-user');
+            if ((tipoRegistroActual === 'entrada' || tipoRegistroActual === 'salida') && (!fotoValidadaEnVivo || !fotoBase64)) {
+                msg.innerText = '❌ Foto facial no validada en vivo.'; msg.style.color = 'red';
+                return;
+            }
             msg.innerText = '⏳ Registrando...'; msg.style.color = 'blue';
             try {
-                var data = await llamarAppsScript({
+                const data = await llamarAppsScript({
                     accion: 'registrar_asistencia', usuario: usuarioActual, nombre: nombreUsuarioActual,
                     tipo: tipoRegistroActual, lat: coordenadasGPS.lat, lng: coordenadasGPS.lng,
                     precision: coordenadasGPS.precision, foto: fotoBase64 || ''
@@ -748,47 +1015,39 @@
                 if (data.exito) {
                     msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
                     cargarMiRegistro();
-                    setTimeout(function() { msg.innerText = ''; }, 5000);
-                }
-                else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
+                    setTimeout(() => { msg.innerText = ''; }, 5000);
+                } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
             } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
         }
 
-        // ==================== DETECCIÓN DE DISPOSITIVO ====================
         function esDispositivoMovil() {
-            if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') {
-                if (navigator.userAgentData.mobile) return true;
-            }
-            var ua = navigator.userAgent || navigator.vendor || window.opera || '';
+            if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean' && navigator.userAgentData.mobile) return true;
+            const ua = navigator.userAgent || navigator.vendor || window.opera || '';
             if (/android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(ua)) return true;
             if (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
-            if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.screen.width, window.innerWidth) <= 900) return true;
-            return false;
+            return (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.screen.width, window.innerWidth) <= 900);
         }
 
-        // ==================== LOGIN ====================
-        async function iniciarSesion() {
-            var user = document.getElementById('usuario').value.trim();
-            var pass = document.getElementById('password').value.trim();
-            var btn = document.getElementById('btn-login');
-            var msg = document.getElementById('msg-login');
+        window.iniciarSesion = async function() {
+            const user = document.getElementById('usuario').value.trim();
+            const pass = document.getElementById('password').value.trim();
+            const btn = document.getElementById('btn-login');
+            const msg = document.getElementById('msg-login');
             if (!user || !pass) { msg.innerText = 'Completa todos los campos'; return; }
             btn.innerText = 'Conectando...'; btn.disabled = true; msg.innerText = '';
             try {
-                var data = await llamarAppsScript({ accion: 'login', usuario: user, password: pass });
+                const data = await llamarAppsScript({ accion: 'login', usuario: user, password: pass });
                 if (data.exito) {
                     usuarioActual = user; nombreUsuarioActual = data.nombre || user;
                     document.getElementById('pantalla-login').classList.remove('activa');
                     document.getElementById('main-container').classList.remove('login-container');
-                    var rol = String(data.rol).toLowerCase().trim();
-                    var esAdmin = (rol === 'admin' || rol === 'administrador');
-                    var esMovil = esDispositivoMovil();
-
-                    if (esAdmin && !esMovil) {
+                    const rol = String(data.rol).toLowerCase().trim();
+                    const esAdmin = (rol === 'admin' || rol === 'administrador');
+                    if (esAdmin && !esDispositivoMovil()) {
                         document.getElementById('nombre-admin').innerText = data.nombre || user;
                         document.getElementById('pantalla-admin').classList.add('activa');
                         cargarTurnosEnSelects();
-                        setTimeout(function() { if (mapaEmpresa) mapaEmpresa.invalidateSize(); }, 300);
+                        setTimeout(() => { if (mapaEmpresa) mapaEmpresa.invalidateSize(); }, 300);
                     } else {
                         document.getElementById('nombre-user').innerText = data.nombre || user;
                         document.getElementById('pantalla-usuario').classList.add('activa');
@@ -798,113 +1057,48 @@
                 } else { msg.innerText = data.mensaje || 'Error de Acceso'; }
             } catch (error) { msg.innerText = 'Error de conexión con el servidor'; }
             finally { btn.innerText = 'Ingresar'; btn.disabled = false; }
-        }
+        };
 
-        // ==================== CAMBIAR CONTRASEÑA USUARIO ====================
-        function mostrarModalCambiarPass() {
-            document.getElementById('modal-cambiar-pass').style.display = 'block';
-            document.getElementById('pass-actual').value = '';
-            document.getElementById('pass-nueva').value = '';
-            document.getElementById('pass-confirmar').value = '';
-            document.getElementById('msg-cambiar-pass').innerText = '';
-        }
-        function cerrarModalCambiarPass() { document.getElementById('modal-cambiar-pass').style.display = 'none'; }
-        async function cambiarContrasena() {
-            var pa = document.getElementById('pass-actual').value.trim();
-            var pn = document.getElementById('pass-nueva').value.trim();
-            var pc = document.getElementById('pass-confirmar').value.trim();
-            var msg = document.getElementById('msg-cambiar-pass');
-            if (!pa || !pn || !pc) { msg.innerText = '❌ Todos los campos son obligatorios'; msg.style.color = 'red'; return; }
-            if (pn.length < 6) { msg.innerText = '❌ Mínimo 6 caracteres'; msg.style.color = 'red'; return; }
-            if (pn !== pc) { msg.innerText = '❌ Las contraseñas no coinciden'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Validando...'; msg.style.color = 'blue';
-            try {
-                var data = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
-                if (data.exito) {
-                    msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
-                    setTimeout(function() { cerrarModalCambiarPass(); alert('✅ Contraseña actualizada.'); cerrarSesion(); }, 1500);
-                } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
-            } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        // ==================== CAMBIAR CONTRASEÑA ADMIN ====================
-        function mostrarModalCambiarPassAdmin() {
-            document.getElementById('modal-cambiar-pass-admin').style.display = 'block';
-            document.getElementById('admin-pass-actual').value = '';
-            document.getElementById('admin-pass-nueva').value = '';
-            document.getElementById('admin-pass-confirmar').value = '';
-            document.getElementById('msg-cambiar-pass-admin').innerText = '';
-            document.getElementById('btn-guardar-admin').disabled = true;
-            resetearRequisitos();
-        }
-        function cerrarModalCambiarPassAdmin() { document.getElementById('modal-cambiar-pass-admin').style.display = 'none'; }
-        function resetearRequisitos() {
-            var reqs = [
-                { id: 'req-longitud', texto: 'Mínimo 8 caracteres' },
-                { id: 'req-mayus', texto: 'Al menos una MAYÚSCULA' },
-                { id: 'req-minus', texto: 'Al menos una minúscula' },
-                { id: 'req-numero', texto: 'Al menos un número' },
-                { id: 'req-especial', texto: 'Al menos un carácter especial' }
+        // Resto de funciones de usuario, admin, empleados, turnos, empresa y reportes
+        window.mostrarModalCambiarPass = () => { document.getElementById('modal-cambiar-pass').style.display = 'block'; };
+        window.cerrarModalCambiarPass = () => { document.getElementById('modal-cambiar-pass').style.display = 'none'; };
+        window.cambiarContrasena = async () => {
+            const pa = document.getElementById('pass-actual').value.trim(), pn = document.getElementById('pass-nueva').value.trim(), pc = document.getElementById('pass-confirmar').value.trim();
+            const msg = document.getElementById('msg-cambiar-pass');
+            if (!pa || !pn || !pc || pn.length < 6 || pn !== pc) { msg.innerText = '❌ Verifica los campos (mín. 6 caracteres)'; return; }
+            const data = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
+            if (data.exito) { cerrarModalCambiarPass(); alert('✅ Contraseña actualizada.'); cerrarSesion(); } else { msg.innerText = '❌ ' + data.mensaje; }
+        };
+        window.mostrarModalCambiarPassAdmin = () => { document.getElementById('modal-cambiar-pass-admin').style.display = 'block'; };
+        window.cerrarModalCambiarPassAdmin = () => { document.getElementById('modal-cambiar-pass-admin').style.display = 'none'; };
+        window.validarFortalezaPass = () => {
+            const pass = document.getElementById('admin-pass-nueva').value, confirmar = document.getElementById('admin-pass-confirmar').value;
+            const checks = [
+                ['req-longitud', pass.length >= 8, 'Mínimo 8 caracteres'],
+                ['req-mayus', /[A-Z]/.test(pass), 'Al menos una MAYÚSCULA'],
+                ['req-minus', /[a-z]/.test(pass), 'Al menos una minúscula'],
+                ['req-numero', /[0-9]/.test(pass), 'Al menos un número'],
+                ['req-especial', /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pass), 'Al menos un carácter especial']
             ];
-            reqs.forEach(function(r) {
-                var el = document.getElementById(r.id);
-                el.innerText = '❌ ' + r.texto; el.classList.remove('cumplido'); el.classList.add('no-cumplido');
+            let okCount = 0;
+            checks.forEach(([id, ok, txt]) => {
+                const el = document.getElementById(id);
+                el.className = ok ? 'cumplido' : 'no-cumplido';
+                el.innerText = (ok ? '✅ ' : '❌ ') + txt;
+                if (ok) okCount++;
             });
-            document.getElementById('barra-fortaleza-fill').style.width = '0%';
-            document.getElementById('fortaleza-texto').innerText = 'Ingresa una contraseña';
-            document.getElementById('fortaleza-texto').style.color = '#666';
-        }
-        function validarFortalezaPass() {
-            var pass = document.getElementById('admin-pass-nueva').value;
-            var confirmar = document.getElementById('admin-pass-confirmar').value;
-            var tieneLongitud = pass.length >= 8;
-            var tieneMayus = /[A-Z]/.test(pass);
-            var tieneMinus = /[a-z]/.test(pass);
-            var tieneNumero = /[0-9]/.test(pass);
-            var tieneEspecial = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pass);
-            actualizarRequisito('req-longitud', tieneLongitud, 'Mínimo 8 caracteres');
-            actualizarRequisito('req-mayus', tieneMayus, 'Al menos una MAYÚSCULA');
-            actualizarRequisito('req-minus', tieneMinus, 'Al menos una minúscula');
-            actualizarRequisito('req-numero', tieneNumero, 'Al menos un número');
-            actualizarRequisito('req-especial', tieneEspecial, 'Al menos un carácter especial');
-            var cumplidos = [tieneLongitud, tieneMayus, tieneMinus, tieneNumero, tieneEspecial].filter(function(v) { return v; }).length;
-            var porcentaje = (cumplidos / 5) * 100;
-            var barra = document.getElementById('barra-fortaleza-fill');
-            var texto = document.getElementById('fortaleza-texto');
-            barra.style.width = porcentaje + '%';
-            if (cumplidos === 0) { texto.innerText = 'Ingresa una contraseña'; texto.style.color = '#666'; barra.style.background = '#e9ecef'; }
-            else if (cumplidos <= 2) { texto.innerText = '🔴 Débil'; texto.style.color = '#dc3545'; barra.style.background = '#dc3545'; }
-            else if (cumplidos <= 4) { texto.innerText = '🟡 Media'; texto.style.color = '#ffc107'; barra.style.background = '#ffc107'; }
-            else { texto.innerText = '🟢 Fuerte'; texto.style.color = '#28a745'; barra.style.background = '#28a745'; }
-            document.getElementById('btn-guardar-admin').disabled = !((tieneLongitud && tieneMayus && tieneMinus && tieneNumero && tieneEspecial) && pass === confirmar && pass.length > 0);
-        }
-        function actualizarRequisito(id, cumplido, textoBase) {
-            var el = document.getElementById(id);
-            if (cumplido) { el.innerText = '✅ ' + textoBase; el.classList.remove('no-cumplido'); el.classList.add('cumplido'); }
-            else { el.innerText = '❌ ' + textoBase; el.classList.remove('cumplido'); el.classList.add('no-cumplido'); }
-        }
-        async function cambiarContrasenaAdmin() {
-            var pa = document.getElementById('admin-pass-actual').value.trim();
-            var pn = document.getElementById('admin-pass-nueva').value.trim();
-            var pc = document.getElementById('admin-pass-confirmar').value.trim();
-            var msg = document.getElementById('msg-cambiar-pass-admin');
-            if (!pa || !pn || !pc) { msg.innerText = '❌ Todos los campos son obligatorios'; msg.style.color = 'red'; return; }
-            if (pn !== pc) { msg.innerText = '❌ Las contraseñas no coinciden'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Validando...'; msg.style.color = 'blue';
-            try {
-                var data = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
-                if (data.exito) {
-                    msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
-                    setTimeout(function() { cerrarModalCambiarPassAdmin(); alert('✅ Contraseña actualizada.'); cerrarSesion(); }, 1500);
-                } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
-            } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        // ==================== CRUD EMPLEADOS ====================
-        async function crearEmpleado() {
-            var fechaIngRaw = document.getElementById('emp-fechaIngreso').value;
-            var fechaIng = fechaIngRaw ? formatearFechaCliente(fechaIngRaw) : '';
-            var data = {
+            document.getElementById('barra-fortaleza-fill').style.width = (okCount * 20) + '%';
+            document.getElementById('btn-guardar-admin').disabled = !(okCount === 5 && pass === confirmar);
+        };
+        window.cambiarContrasenaAdmin = async () => {
+            const pa = document.getElementById('admin-pass-actual').value.trim(), pn = document.getElementById('admin-pass-nueva').value.trim();
+            const data = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
+            if (data.exito) { cerrarModalCambiarPassAdmin(); alert('✅ Contraseña actualizada.'); cerrarSesion(); }
+            else { document.getElementById('msg-cambiar-pass-admin').innerText = '❌ ' + data.mensaje; }
+        };
+        window.crearEmpleado = async () => {
+            const fechaIngRaw = document.getElementById('emp-fechaIngreso').value;
+            const payload = {
                 accion: 'crear_empleado',
                 usuario: document.getElementById('emp-usuario').value.trim(),
                 password: document.getElementById('emp-password').value.trim(),
@@ -915,523 +1109,155 @@
                 perfil: document.getElementById('emp-perfil').value,
                 celular: document.getElementById('emp-celular').value.trim(),
                 correo: document.getElementById('emp-correo').value.trim(),
-                fechaIngreso: fechaIng,
+                fechaIngreso: fechaIngRaw ? formatearFechaCliente(fechaIngRaw) : '',
                 turnoId: document.getElementById('emp-turnoId').value
             };
-            var msg = document.getElementById('msg-crear');
-            if (!data.usuario || !data.password || !data.nombre || !data.cedula) { msg.innerText = '❌ Usuario, Password, Nombre y Cédula son obligatorios'; msg.style.color = 'red'; return; }
-            if (data.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.correo)) { msg.innerText = '❌ Correo no válido'; msg.style.color = 'red'; return; }
-            if (data.celular && data.celular.replace(/[^0-9]/g, '').length < 7) { msg.innerText = '❌ Celular no válido'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Guardando...'; msg.style.color = 'blue';
-            try {
-                var res = await llamarAppsScript(data);
-                if (res.exito) {
-                    msg.innerText = '✅ ' + res.mensaje; msg.style.color = 'green';
-                    document.getElementById('emp-usuario').value = '';
-                    document.getElementById('emp-password').value = '';
-                    document.getElementById('emp-nombre').value = '';
-                    document.getElementById('emp-cedula').value = '';
-                    document.getElementById('emp-area').value = '';
-                    document.getElementById('emp-cargo').value = '';
-                    document.getElementById('emp-celular').value = '';
-                    document.getElementById('emp-correo').value = '';
-                    document.getElementById('emp-fechaIngreso').value = '';
-                    document.getElementById('emp-turnoId').value = '';
-                } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
-            } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        async function cargarEmpleados() {
-            var contenedor = document.getElementById('tabla-empleados');
-            contenedor.innerHTML = '<p class="loading">Cargando...</p>';
-            try {
-                if (turnosGlobal.length === 0) await cargarTurnosEnSelects();
-                var data = await llamarAppsScript({ accion: 'listar_empleados' });
-                if (data.exito && data.empleados && data.empleados.length > 0) {
-                    empleadosGlobal = data.empleados;
-                    var mapaTurnos = {};
-                    turnosGlobal.forEach(function(t) { mapaTurnos[t.id] = t.nombre; });
-                    var html = '<div class="tabla-scroll"><table><thead><tr><th>Usuario</th><th>Cédula</th><th>Nombre</th><th>Área / Cargo</th><th>Turno</th><th>Celular / Correo</th><th>Perfil</th><th>Acciones</th></tr></thead><tbody>';
-                    data.empleados.forEach(function(emp) {
-                        var celularLimpio = (emp.celular || '').replace(/[^0-9]/g, '');
-                        if (celularLimpio.startsWith('0')) celularLimpio = '58' + celularLimpio.substring(1);
-                        if (!celularLimpio.startsWith('58') && celularLimpio.length >= 10) celularLimpio = '58' + celularLimpio;
-                        var mensaje = 'Hola ' + emp.nombre + ',\n\nTus credenciales de acceso al Control de Asistencia son:\n\n🔗 Enlace: https://control-de-asistencia-tan.vercel.app\n👤 Usuario: ' + emp.usuario + '\n🔑 Contraseña: ' + emp.password + '\n\nPor seguridad, cambia tu contraseña después del primer ingreso.';
-                        var mensajeCodificado = encodeURIComponent(mensaje);
-                        var enlaceWhatsApp = celularLimpio.length >= 12 ? 'https://wa.me/' + celularLimpio + '?text=' + mensajeCodificado : '#';
-                        var enlaceCorreo = emp.correo ? 'mailto:' + emp.correo + '?subject=Credenciales Control de Asistencia&body=' + mensajeCodificado : '#';
-                        var botones = '';
-                        if (emp.correo) botones += '<a href="' + enlaceCorreo + '" target="_blank" class="btn-small btn-info" style="text-decoration: none; display: inline-block; margin-right: 3px;">📧</a>';
-                        if (celularLimpio.length >= 12) botones += '<a href="' + enlaceWhatsApp + '" target="_blank" class="btn-small" style="background-color: #25D366; color: white; text-decoration: none; display: inline-block; margin-right: 3px; padding: 6px 12px; font-size: 12px; border-radius: 4px;">💬</a>';
-                        botones += '<button class="btn-small btn-warning" onclick="abrirModalEditar(\'' + escHtml(emp.usuario) + '\')" style="margin-right: 3px;">✏️</button>';
-                        botones += '<button class="btn-small btn-danger" onclick="eliminarEmpleado(\'' + escHtml(emp.usuario) + '\')">🗑️</button>';
-                        var nombreTurno = emp.turnoId ? (mapaTurnos[emp.turnoId] || emp.turnoId) : '<span style="color:#999;">Sin turno</span>';
-                        var contacto = [];
-                        if (emp.celular) contacto.push('<a href="' + enlaceWhatsApp + '" target="_blank" style="color: #25D366; font-weight: 600; text-decoration: none;">💬 ' + escHtml(emp.celular) + '</a>');
-                        if (emp.correo) contacto.push('<a href="mailto:' + emp.correo + '" style="color: #007bff;">' + escHtml(emp.correo) + '</a>');
-                        html += '<tr>';
-                        html += '<td>' + escHtml(emp.usuario) + '</td>';
-                        html += '<td>' + escHtml(emp.cedula || '-') + '</td>';
-                        html += '<td>' + escHtml(emp.nombre) + '</td>';
-                        html += '<td>' + escHtml(emp.area) + (emp.cargo ? ' / ' + escHtml(emp.cargo) : '') + '</td>';
-                        html += '<td>' + nombreTurno + '</td>';
-                        html += '<td>' + (contacto.length ? contacto.join('<br>') : '-') + '</td>';
-                        html += '<td><strong>' + escHtml(emp.perfil) + '</strong></td>';
-                        html += '<td>' + botones + '</td>';
-                        html += '</tr>';
-                    });
-                    html += '</tbody></table></div>';
-                    contenedor.innerHTML = html;
-                } else { contenedor.innerHTML = '<p class="loading">No hay empleados registrados</p>'; }
-            } catch (error) { contenedor.innerHTML = '<p class="error">Error al cargar</p>'; }
-        }
-
-        async function eliminarEmpleado(usuario) {
+            const res = await llamarAppsScript(payload);
+            document.getElementById('msg-crear').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
+        };
+        window.cargarEmpleados = async () => {
+            if (turnosGlobal.length === 0) await cargarTurnosEnSelects();
+            const data = await llamarAppsScript({ accion: 'listar_empleados' });
+            const cont = document.getElementById('tabla-empleados');
+            if (!data.exito || !data.empleados?.length) { cont.innerHTML = '<p class="loading">No hay empleados</p>'; return; }
+            empleadosGlobal = data.empleados;
+            const mapaTurnos = Object.fromEntries(turnosGlobal.map(t => [t.id, t.nombre]));
+            let html = '<div class="tabla-scroll"><table><thead><tr><th>Usuario</th><th>Cédula</th><th>Nombre</th><th>Área / Cargo</th><th>Turno</th><th>Perfil</th><th>Acciones</th></tr></thead><tbody>';
+            data.empleados.forEach(emp => {
+                html += `<tr><td>${escHtml(emp.usuario)}</td><td>${escHtml(emp.cedula || '-')}</td><td>${escHtml(emp.nombre)}</td><td>${escHtml(emp.area)} / ${escHtml(emp.cargo)}</td><td>${escHtml(mapaTurnos[emp.turnoId] || 'Sin turno')}</td><td><strong>${escHtml(emp.perfil)}</strong></td><td><button class="btn-small btn-warning" onclick="abrirModalEditar('${escHtml(emp.usuario)}')">✏️</button><button class="btn-small btn-danger" onclick="eliminarEmpleado('${escHtml(emp.usuario)}')">🗑️</button></td></tr>`;
+            });
+            cont.innerHTML = html + '</tbody></table></div>';
+        };
+        window.eliminarEmpleado = async usuario => {
             if (!confirm('¿Eliminar usuario "' + usuario + '"?')) return;
-            try {
-                var data = await llamarAppsScript({ accion: 'eliminar_empleado', usuario: usuario });
-                if (data.exito) { alert('✅ ' + data.mensaje); cargarEmpleados(); }
-                else { alert('❌ ' + data.mensaje); }
-            } catch (error) { alert('❌ Error de conexión'); }
-        }
-
-        // ==================== EDITAR EMPLEADO ====================
-        function abrirModalEditar(usuario) {
-            var emp = empleadosGlobal.find(function(e) { return e.usuario === usuario; });
+            const res = await llamarAppsScript({ accion: 'eliminar_empleado', usuario });
+            alert((res.exito ? '✅ ' : '❌ ') + res.mensaje);
+            if (res.exito) cargarEmpleados();
+        };
+        window.abrirModalEditar = usuario => {
+            const emp = empleadosGlobal.find(e => e.usuario === usuario);
             if (!emp) return;
             empleadoEditando = emp.usuario;
             document.getElementById('editar-nombre-display').innerText = emp.nombre;
             document.getElementById('editar-usuario-display').innerText = emp.usuario;
-            document.getElementById('editar-cedula-display').innerText = emp.cedula ? ('Cédula: ' + emp.cedula + ' (no editable)') : '';
+            document.getElementById('editar-cedula-display').innerText = emp.cedula ? 'Cédula: ' + emp.cedula : '';
             document.getElementById('editar-area').value = emp.area || '';
             document.getElementById('editar-cargo').value = emp.cargo || '';
-            document.getElementById('editar-perfil').value = (String(emp.perfil || 'usuario').toLowerCase().trim() === 'admin' || String(emp.perfil || '').toLowerCase().trim() === 'administrador') ? 'admin' : 'usuario';
+            document.getElementById('editar-perfil').value = emp.perfil === 'admin' ? 'admin' : 'usuario';
             document.getElementById('editar-celular').value = emp.celular || '';
             document.getElementById('editar-correo').value = emp.correo || '';
             document.getElementById('editar-turnoId').value = emp.turnoId || '';
-            document.getElementById('msg-editar').innerText = '';
             document.getElementById('modal-editar-empleado').style.display = 'block';
-        }
-        function cerrarModalEditar() {
-            document.getElementById('modal-editar-empleado').style.display = 'none';
-            empleadoEditando = null;
-        }
-        async function guardarEdicionEmpleado() {
-            var area = document.getElementById('editar-area').value.trim();
-            var cargo = document.getElementById('editar-cargo').value.trim();
-            var perfil = document.getElementById('editar-perfil').value;
-            var celular = document.getElementById('editar-celular').value.trim();
-            var correo = document.getElementById('editar-correo').value.trim();
-            var turnoId = document.getElementById('editar-turnoId').value;
-            var msg = document.getElementById('msg-editar');
-            if (!empleadoEditando) { msg.innerText = '❌ Error: no hay empleado seleccionado'; msg.style.color = 'red'; return; }
-            if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { msg.innerText = '❌ Correo electrónico no válido'; msg.style.color = 'red'; return; }
-            if (celular && celular.replace(/[^0-9]/g, '').length < 7) { msg.innerText = '❌ Celular no válido (mínimo 7 dígitos)'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Guardando...'; msg.style.color = 'blue';
-            try {
-                var data = await llamarAppsScript({
-                    accion: 'editar_empleado', usuario: empleadoEditando,
-                    area: area, cargo: cargo, perfil: perfil, celular: celular, correo: correo,
-                    turnoId: turnoId
-                });
-                if (data.exito) {
-                    msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
-                    setTimeout(function() { cerrarModalEditar(); cargarEmpleados(); }, 1000);
-                } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
-            } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        // ==================== REPORTE DE PERSONAL POR FECHAS ====================
-        function abrirModalReportePersonal() {
-            document.getElementById('msg-reporte-personal').innerText = '';
-            document.getElementById('modal-reporte-personal').style.display = 'block';
-        }
-        function cerrarModalReportePersonal() {
-            document.getElementById('modal-reporte-personal').style.display = 'none';
-        }
-        async function generarReportePersonal() {
-            var iniISO = document.getElementById('rep-fecha-inicio').value;
-            var finISO = document.getElementById('rep-fecha-fin').value;
-            var msg = document.getElementById('msg-reporte-personal');
-            var btn = document.getElementById('btn-generar-reporte-personal');
-            if (!iniISO || !finISO) {
-                msg.innerText = '❌ Selecciona la fecha de inicio y la fecha de fin';
-                msg.style.color = 'red';
-                return;
-            }
-            if (fechaATimestamp(finISO) < fechaATimestamp(iniISO)) {
-                msg.innerText = '❌ La fecha fin debe ser posterior o igual a la fecha inicio';
-                msg.style.color = 'red';
-                return;
-            }
-            btn.disabled = true;
-            msg.innerText = '⏳ Generando listado...';
-            msg.style.color = 'blue';
-            try {
-                var res = await llamarAppsScript({
-                    accion: 'reporte_asistencia_personal',
-                    fechaInicio: formatearFechaCliente(iniISO),
-                    fechaFin: formatearFechaCliente(finISO)
-                });
-                if (res.exito && res.reporte) {
-                    reportePersonalActual = res;
-                    cerrarModalReportePersonal();
-                    renderizarReportePersonal();
-                } else {
-                    msg.innerText = '❌ ' + (res.mensaje || 'No se pudo generar el listado');
-                    msg.style.color = 'red';
-                }
-            } catch (e) {
-                msg.innerText = '❌ Error de conexión al generar el listado';
-                msg.style.color = 'red';
-            } finally {
-                btn.disabled = false;
-            }
-        }
+        };
+        window.cerrarModalEditar = () => { document.getElementById('modal-editar-empleado').style.display = 'none'; empleadoEditando = null; };
+        window.guardarEdicionEmpleado = async () => {
+            const res = await llamarAppsScript({
+                accion: 'editar_empleado', usuario: empleadoEditando,
+                area: document.getElementById('editar-area').value.trim(),
+                cargo: document.getElementById('editar-cargo').value.trim(),
+                perfil: document.getElementById('editar-perfil').value,
+                celular: document.getElementById('editar-celular').value.trim(),
+                correo: document.getElementById('editar-correo').value.trim(),
+                turnoId: document.getElementById('editar-turnoId').value
+            });
+            if (res.exito) { cerrarModalEditar(); cargarEmpleados(); } else { document.getElementById('msg-editar').innerText = '❌ ' + res.mensaje; }
+        };
+        window.abrirModalReportePersonal = () => { document.getElementById('modal-reporte-personal').style.display = 'block'; };
+        window.cerrarModalReportePersonal = () => { document.getElementById('modal-reporte-personal').style.display = 'none'; };
+        window.generarReportePersonal = async () => {
+            const ini = document.getElementById('rep-fecha-inicio').value, fin = document.getElementById('rep-fecha-fin').value;
+            if (!ini || !fin) return;
+            const res = await llamarAppsScript({ accion: 'reporte_asistencia_personal', fechaInicio: formatearFechaCliente(ini), fechaFin: formatearFechaCliente(fin) });
+            if (res.exito) { reportePersonalActual = res; cerrarModalReportePersonal(); renderizarReportePersonal(); }
+        };
         function renderizarReportePersonal() {
-            var sec = document.getElementById('sec-reporte-personal');
-            if (!reportePersonalActual) { sec.style.display = 'none'; return; }
+            const sec = document.getElementById('sec-reporte-personal');
             sec.style.display = 'block';
-            var r = reportePersonalActual;
-            var totalHoras = 0;
-            var totalExtras = 0;
-            (r.reporte || []).forEach(function(item) {
-                totalHoras = Math.round((totalHoras + (parseFloat(item.horasTrabajadas) || 0)) * 100) / 100;
-                totalExtras = Math.round((totalExtras + (parseFloat(item.horasExtras) || 0)) * 100) / 100;
-            });
-            document.getElementById('resumen-reporte-personal').innerHTML =
-                '<strong>Rango:</strong> ' + escHtml(r.fechaInicio) + ' al ' + escHtml(r.fechaFin) + ' &nbsp;|&nbsp; ' +
-                '<strong>Empleados:</strong> ' + (r.reporte ? r.reporte.length : 0) + ' &nbsp;|&nbsp; ' +
-                '<strong>Total Horas Trabajadas:</strong> ' + totalHoras.toFixed(2) + ' h &nbsp;|&nbsp; ' +
-                '<strong>Total Horas Extras:</strong> ' + totalExtras.toFixed(2) + ' h';
-
-            var cont = document.getElementById('tabla-reporte-personal');
-            if (!r.reporte || r.reporte.length === 0) {
-                cont.innerHTML = '<p class="loading">No hay datos de personal para mostrar</p>';
-                return;
-            }
-            var html = '<table><thead><tr>' +
-                '<th>Empleado</th><th>Área / Cargo</th><th>Turno</th><th>Días</th><th>Fechas Trabajadas</th><th>Horas Trabajadas</th><th>Horas Extras</th>' +
-                '</tr></thead><tbody>';
-            r.reporte.forEach(function(item) {
-                var fechasTxt = (item.fechasTrabajadas && item.fechasTrabajadas.length > 0) ? item.fechasTrabajadas.join(', ') : '-';
-                html += '<tr>' +
-                    '<td><strong>' + escHtml(item.nombre) + '</strong><br><small style="color:#666;">' + escHtml(item.usuario) + '</small></td>' +
-                    '<td>' + escHtml(item.area) + ' / ' + escHtml(item.cargo) + '</td>' +
-                    '<td>' + escHtml(item.turnoNombre) + '</td>' +
-                    '<td>' + item.diasTrabajados + '</td>' +
-                    '<td>' + escHtml(fechasTxt) + '</td>' +
-                    '<td><strong>' + (parseFloat(item.horasTrabajadas) || 0).toFixed(2) + ' h</strong></td>' +
-                    '<td><strong>' + (parseFloat(item.horasExtras) || 0).toFixed(2) + ' h</strong></td>' +
-                    '</tr>';
-            });
-            html += '</tbody></table>';
-            cont.innerHTML = html;
+            const r = reportePersonalActual;
+            document.getElementById('resumen-reporte-personal').innerHTML = `<strong>Rango:</strong> ${escHtml(r.fechaInicio)} al ${escHtml(r.fechaFin)} | <strong>Empleados:</strong> ${r.reporte.length}`;
+            let html = '<table><thead><tr><th>Empleado</th><th>Turno</th><th>Días</th><th>Horas</th><th>Extras</th></tr></thead><tbody>';
+            r.reporte.forEach(item => { html += `<tr><td>${escHtml(item.nombre)}</td><td>${escHtml(item.turnoNombre)}</td><td>${item.diasTrabajados}</td><td>${Number(item.horasTrabajadas || 0).toFixed(2)} h</td><td>${Number(item.horasExtras || 0).toFixed(2)} h</td></tr>`; });
+            document.getElementById('tabla-reporte-personal').innerHTML = html + '</tbody></table>';
         }
-        function exportarReportePersonalCSV() {
-            if (!reportePersonalActual || !reportePersonalActual.reporte) return;
-            var r = reportePersonalActual;
-            var filas = [['Usuario', 'Nombre y Apellido', 'Area', 'Cargo', 'Turno', 'Desde', 'Hasta', 'Dias Trabajados', 'Fechas Trabajadas', 'Horas Trabajadas', 'Horas Extras']];
-            r.reporte.forEach(function(item) {
-                filas.push([
-                    item.usuario,
-                    item.nombre,
-                    item.area,
-                    item.cargo,
-                    item.turnoNombre,
-                    r.fechaInicio,
-                    r.fechaFin,
-                    item.diasTrabajados,
-                    (item.fechasTrabajadas || []).join(' | '),
-                    (parseFloat(item.horasTrabajadas) || 0).toFixed(2),
-                    (parseFloat(item.horasExtras) || 0).toFixed(2)
-                ]);
-            });
-            var csv = filas.map(function(row) {
-                return row.map(function(val) {
-                    return '"' + String(val == null ? '' : val).replace(/"/g, '""') + '"';
-                }).join(';');
-            }).join('\r\n');
-            var blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-            var url = URL.createObjectURL(blob);
-            var a = document.createElement('a');
-            a.href = url;
-            a.download = 'Listado_Asistencia_' + r.fechaInicio.replace(/\//g, '-') + '_a_' + r.fechaFin.replace(/\//g, '-') + '.csv';
-            document.body.appendChild(a);
+        window.exportarReportePersonalCSV = () => {
+            if (!reportePersonalActual) return;
+            const filas = [['Usuario', 'Nombre', 'Dias', 'Horas', 'Extras']].concat(reportePersonalActual.reporte.map(i => [i.usuario, i.nombre, i.diasTrabajados, i.horasTrabajadas, i.horasExtras]));
+            const csv = filas.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+            a.download = 'Listado_Asistencia.csv';
             a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-        }
-        function imprimirReportePersonal() {
-            if (!reportePersonalActual || !reportePersonalActual.reporte) return;
-            var r = reportePersonalActual;
-            var nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre : 'Control de Asistencia';
-            var win = window.open('', '_blank', 'width=900,height=700');
-            if (!win) { alert('Habilita las ventanas emergentes para imprimir.'); return; }
-            var filasHtml = '';
-            r.reporte.forEach(function(item) {
-                filasHtml += '<tr>' +
-                    '<td>' + escHtml(item.nombre) + ' (' + escHtml(item.usuario) + ')</td>' +
-                    '<td>' + escHtml(item.area) + ' / ' + escHtml(item.cargo) + '</td>' +
-                    '<td>' + escHtml(item.turnoNombre) + '</td>' +
-                    '<td>' + item.diasTrabajados + '</td>' +
-                    '<td>' + escHtml((item.fechasTrabajadas || []).join(', ') || '-') + '</td>' +
-                    '<td>' + (parseFloat(item.horasTrabajadas) || 0).toFixed(2) + ' h</td>' +
-                    '<td>' + (parseFloat(item.horasExtras) || 0).toFixed(2) + ' h</td>' +
-                    '</tr>';
-            });
-            var html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Listado de Personal por Fechas</title>' +
-                '<style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#222;}h2{color:#007bff;margin-bottom:6px;}p{margin-bottom:14px;color:#555;}' +
-                'table{width:100%;border-collapse:collapse;font-size:12px;}th,td{border:1px solid #ccc;padding:7px;text-align:left;}th{background:#007bff;color:#fff;}' +
-                '@media print{.no-print{display:none;}}</style></head><body>' +
-                '<h2>' + escHtml(nombreEmp) + ' — Listado de Personal por Fechas</h2>' +
-                '<p>Período consultado: <strong>' + escHtml(r.fechaInicio) + '</strong> al <strong>' + escHtml(r.fechaFin) + '</strong></p>' +
-                '<table><thead><tr><th>Empleado</th><th>Área / Cargo</th><th>Turno</th><th>Días</th><th>Fechas Trabajadas</th><th>Horas Trabajadas</th><th>Horas Extras</th></tr></thead><tbody>' +
-                filasHtml + '</tbody></table>' +
-                '<div class="no-print" style="margin-top:16px;"><button onclick="window.print()">🖨️ Imprimir</button></div>' +
-                '<script>window.onload=function(){window.print();};<\/script></body></html>';
-            win.document.open();
-            win.document.write(html);
-            win.document.close();
-        }
-
-        // ==================== ASISTENCIAS CON FILTROS ====================
-        async function cargarAsistencias(recargar) {
-            var contenedor = document.getElementById('tabla-asistencias');
-            if (todosLosRegistros.length === 0 || recargar) {
-                contenedor.innerHTML = '<p class="loading">Cargando...</p>';
-                try {
-                    var data = await llamarAppsScript({ accion: 'listar_asistencias' });
-                    if (data.exito && data.registros) {
-                        todosLosRegistros = data.registros;
-                        poblarSelectorTrabajadores();
-                        mostrarRegistrosFiltrados();
-                    } else { contenedor.innerHTML = '<p class="loading">No hay registros</p>'; }
-                } catch (error) { contenedor.innerHTML = '<p class="error">Error al cargar</p>'; }
-            } else { mostrarRegistrosFiltrados(); }
-        }
-        function poblarSelectorTrabajadores() {
-            var select = document.getElementById('filtro-trabajador');
-            var trabajadores = [];
-            var vistos = {};
-            todosLosRegistros.forEach(function(r) {
-                if (!vistos[r.usuario]) { vistos[r.usuario] = true; trabajadores.push(r.usuario); }
-            });
-            select.innerHTML = '<option value="todos">Todos los trabajadores</option>';
-            trabajadores.forEach(function(trab) {
-                var nombre = '';
-                for (var i = 0; i < todosLosRegistros.length; i++) {
-                    if (todosLosRegistros[i].usuario === trab) { nombre = todosLosRegistros[i].nombre; break; }
-                }
-                var option = document.createElement('option');
-                option.value = trab;
-                option.textContent = trab + ' - ' + nombre;
-                select.appendChild(option);
-            });
-        }
-        function aplicarFiltros() { mostrarRegistrosFiltrados(); }
-        function mostrarRegistrosFiltrados() {
-            var contenedor = document.getElementById('tabla-asistencias');
-            var trabajador = document.getElementById('filtro-trabajador').value;
-            var desde = document.getElementById('filtro-desde').value;
-            var hasta = document.getElementById('filtro-hasta').value;
-            var tsDesde = desde ? fechaATimestamp(desde) : null;
-            var tsHasta = hasta ? fechaATimestamp(hasta) : null;
-            var filtrados = todosLosRegistros.filter(function(r) {
-                if (trabajador !== 'todos' && r.usuario !== trabajador) return false;
-                var ts = fechaATimestamp(r.fechaEntrada);
-                if (tsDesde !== null || tsHasta !== null) {
-                    if (ts === null) return false;
-                    if (tsDesde !== null && ts < tsDesde) return false;
-                    if (tsHasta !== null && ts > tsHasta) return false;
-                }
+        };
+        window.imprimirReportePersonal = () => {
+            const win = window.open('', '_blank', 'width=900,height=700');
+            if (win) { win.document.write(document.getElementById('tabla-reporte-personal').innerHTML); win.print(); }
+        };
+        window.cargarAsistencias = async recargar => {
+            if (!todosLosRegistros.length || recargar) {
+                const data = await llamarAppsScript({ accion: 'listar_asistencias' });
+                todosLosRegistros = data.registros || [];
+                const sel = document.getElementById('filtro-trabajador');
+                sel.innerHTML = '<option value="todos">Todos los trabajadores</option>';
+                [...new Set(todosLosRegistros.map(r => r.usuario))].forEach(u => sel.add(new Option(u, u)));
+            }
+            aplicarFiltros();
+        };
+        window.aplicarFiltros = () => {
+            const trab = document.getElementById('filtro-trabajador').value;
+            const tsD = fechaATimestamp(document.getElementById('filtro-desde').value);
+            const tsH = fechaATimestamp(document.getElementById('filtro-hasta').value);
+            const regs = todosLosRegistros.filter(r => {
+                if (trab !== 'todos' && r.usuario !== trab) return false;
+                const ts = fechaATimestamp(r.fechaEntrada);
+                if ((tsD !== null || tsH !== null) && (ts === null || (tsD !== null && ts < tsD) || (tsH !== null && ts > tsH))) return false;
                 return true;
             });
-            filtrados.sort(function(a, b) {
-                return (fechaATimestamp(b.fechaEntrada) || 0) - (fechaATimestamp(a.fechaEntrada) || 0);
+            let html = '<table><thead><tr><th>Fecha</th><th>Usuario</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th>T.Prod</th></tr></thead><tbody>';
+            regs.forEach(reg => {
+                html += `<tr><td>${formatearFechaCliente(reg.fechaEntrada)}</td><td>${escHtml(reg.usuario)}</td><td>${escHtml(reg.nombre)}</td><td>${formatearHoraCliente(reg.horaEntrada)}</td><td>${reg.horaSalida ? formatearHoraCliente(reg.horaSalida) : `<button class="btn-small btn-danger" onclick="abrirModalSalidaAdmin('${reg.usuario}','${escHtml(reg.nombre)}','${reg.fechaEntrada}')">🚪 Cerrar</button>`}</td><td>${formatearHoraCliente(reg.tiempoProductivo)}</td></tr>`;
             });
-            if (filtrados.length === 0) { contenedor.innerHTML = '<p class="loading">No hay registros con esos filtros</p>'; return; }
-            var html = '<table><thead><tr>';
-            html += '<th>Fecha</th><th>Usuario</th><th>Nombre</th>';
-            html += '<th>Entrada</th><th>Comida In</th><th>Comida Out</th><th>Salida</th>';
-            html += '<th>T.Prod</th><th>E.Vál</th><th>S.Vál</th>';
-            html += '</tr></thead><tbody>';
-            filtrados.forEach(function(reg) {
-                html += '<tr>';
-                html += '<td><strong>' + formatearFechaCliente(reg.fechaEntrada) + '</strong></td>';
-                html += '<td>' + reg.usuario + '</td>';
-                html += '<td>' + reg.nombre + '</td>';
-                html += '<td>' + hacerHoraClickeable(reg.horaEntrada, reg.ubicacionEntrada, reg.fotoEntrada, 'Entrada') + '</td>';
-                html += '<td>' + hacerHoraClickeable(reg.horaIniRef, reg.ubicacionIniRef, '', 'Comida In') + '</td>';
-                html += '<td>' + hacerHoraClickeable(reg.horaFinRef, reg.ubicacionFinRef, '', 'Comida Out') + '</td>';
-                if (reg.horaSalida && reg.horaSalida !== '' && reg.horaSalida !== '-') {
-                    var extra = (reg.justificacionSalida && reg.justificacionSalida !== '') ? ' 📝' : '';
-                    html += '<td>' + hacerHoraClickeable(reg.horaSalida, reg.ubicacionSalida, reg.fotoSalida, 'Salida') + extra + '</td>';
-                } else {
-                    html += '<td><button class="btn-small btn-danger" onclick="abrirModalSalidaAdmin(\'' + reg.usuario + '\',\'' + String(reg.nombre).replace(/'/g, "\\'") + '\',\'' + reg.fechaEntrada + '\')">🚪 Cerrar</button></td>';
-                }
-                html += '<td>' + formatearHoraCliente(reg.tiempoProductivo) + '</td>';
-                var ev = reg.entradaValida;
-                if (ev === '1') html += '<td style="text-align:center;"><span style="background:#28a745;color:white;padding:3px 8px;border-radius:4px;font-weight:600;">1 ✅</span></td>';
-                else if (ev === '0') html += '<td style="text-align:center;"><span style="background:#dc3545;color:white;padding:3px 8px;border-radius:4px;font-weight:600;">0 ⚠️</span></td>';
-                else html += '<td style="text-align:center;">-</td>';
-                var sv = reg.salidaValida;
-                if (sv === '1') html += '<td style="text-align:center;"><span style="background:#28a745;color:white;padding:3px 8px;border-radius:4px;font-weight:600;">1 ✅</span></td>';
-                else if (sv === '0') html += '<td style="text-align:center;"><span style="background:#dc3545;color:white;padding:3px 8px;border-radius:4px;font-weight:600;">0 ⚠️</span></td>';
-                else html += '<td style="text-align:center;">-</td>';
-                html += '</tr>';
-            });
-            html += '</tbody></table>';
-            html += '<p class="exito">Total: ' + filtrados.length + ' registros</p>';
-            contenedor.innerHTML = html;
-        }
-        function hacerHoraClickeable(hora, ubicacion, foto, tipo) {
-            var horaFormateada = formatearHoraCliente(hora);
-            if (horaFormateada === '-' || (typeof horaFormateada === 'string' && horaFormateada.indexOf('Ver foto') !== -1)) return horaFormateada;
-            var datos = encodeURIComponent(JSON.stringify({ tipo: tipo, hora: horaFormateada, ubicacion: ubicacion || '', foto: foto || '' }));
-            return '<span class="hora-link" onclick="mostrarDetalle(\'' + datos + '\')">' + horaFormateada + ' 🔍</span>';
-        }
-        function mostrarDetalle(datosEncoded) {
-            try {
-                var datos = JSON.parse(decodeURIComponent(datosEncoded));
-                document.getElementById('detalle-titulo').innerText = '📍 Detalle: ' + datos.tipo;
-                var html = '<div class="detalle-info">';
-                html += '<p><strong>⏰ Hora:</strong> ' + datos.hora + '</p>';
-                if (datos.ubicacion && datos.ubicacion !== '' && datos.ubicacion !== '-') {
-                    var coords = datos.ubicacion.split(',');
-                    if (coords.length === 2) {
-                        var lat = parseFloat(coords[0].trim());
-                        var lng = parseFloat(coords[1].trim());
-                        if (!isNaN(lat) && !isNaN(lng)) {
-                            var mapsUrl = 'https://www.google.com/maps?q=' + lat + ',' + lng;
-                            html += '<p><strong>📍 Ubicación GPS:</strong></p>';
-                            html += '<p>Lat: ' + lat.toFixed(6) + ', Lng: ' + lng.toFixed(6) + '</p>';
-                            html += '<p><a href="' + mapsUrl + '" target="_blank">🗺️ Ver en Google Maps</a></p>';
-                        } else { html += '<p><strong>📍 Ubicación:</strong> ' + datos.ubicacion + '</p>'; }
-                    } else { html += '<p><strong>📍 Ubicación:</strong> ' + datos.ubicacion + '</p>'; }
-                } else { html += '<p><strong>📍 Ubicación:</strong> No disponible</p>'; }
-                if (datos.foto && datos.foto !== '' && datos.foto !== '-' && datos.foto.indexOf('drive.google.com') !== -1) {
-                    var imgUrl = datos.foto;
-                    var match = imgUrl.match(/\/d\/([^\/]+)/);
-                    if (match) imgUrl = 'https://drive.google.com/uc?export=view&id=' + match[1];
-                    html += '<p><strong>📷 Foto:</strong></p>';
-                    html += '<p><a href="' + datos.foto + '" target="_blank">🔗 Abrir foto en Drive</a></p>';
-                    html += '<img src="' + imgUrl + '" class="detalle-foto" alt="Foto" onerror="this.style.display=\'none\'">';
-                } else if (datos.foto && datos.foto !== '' && datos.foto !== '-') {
-                    html += '<p><strong>📷 Foto:</strong> <a href="' + datos.foto + '" target="_blank">Ver foto</a></p>';
-                } else { html += '<p><strong>📷 Foto:</strong> No disponible</p>'; }
-                html += '</div>';
-                document.getElementById('detalle-contenido').innerHTML = html;
-                document.getElementById('modal-detalle').style.display = 'block';
-            } catch (e) { alert('Error al mostrar detalle: ' + e.message); }
-        }
-        function cerrarModalDetalle() { document.getElementById('modal-detalle').style.display = 'none'; }
-        window.addEventListener('click', function(e) {
-            var modal = document.getElementById('modal-detalle');
-            if (e.target === modal) cerrarModalDetalle();
-        });
-
+            document.getElementById('tabla-asistencias').innerHTML = html + '</tbody></table>';
+        };
+        window.cerrarModalDetalle = () => { document.getElementById('modal-detalle').style.display = 'none'; };
         async function cargarMiRegistro() {
-            var contenedor = document.getElementById('mi-registro-hoy');
-            contenedor.innerHTML = '<p class="loading">Cargando...</p>';
-            try {
-                var data = await llamarAppsScript({ accion: 'listar_asistencias' });
-                if (data.exito && data.registros) {
-                    var hoyStr = obtenerFechaHoyDisplay();
-                    var misRegistrosHoy = [];
-                    for (var i = 0; i < data.registros.length; i++) {
-                        if (data.registros[i].usuario === usuarioActual && formatearFechaCliente(data.registros[i].fechaEntrada) === hoyStr) {
-                            misRegistrosHoy.push(data.registros[i]);
-                        }
-                    }
-                    if (misRegistrosHoy.length === 0) {
-                        contenedor.innerHTML = '<p class="loading">No has registrado asistencia hoy (' + hoyStr + ')</p>';
-                        return;
-                    }
-                    var miRegistro = misRegistrosHoy[misRegistrosHoy.length - 1];
-                    var html = '<table><tbody>';
-                    html += '<tr><td><strong>📅 Fecha:</strong></td><td>' + formatearFechaCliente(miRegistro.fechaEntrada) + '</td></tr>';
-                    html += '<tr><td><strong>✅ Entrada:</strong></td><td>' + formatearHoraCliente(miRegistro.horaEntrada) + '</td></tr>';
-                    html += '<tr><td><strong>🍽️ Comida In:</strong></td><td>' + formatearHoraCliente(miRegistro.horaIniRef) + '</td></tr>';
-                    html += '<tr><td><strong>☕ Comida Out:</strong></td><td>' + formatearHoraCliente(miRegistro.horaFinRef) + '</td></tr>';
-                    html += '<tr><td><strong>🚪 Salida:</strong></td><td>' + formatearHoraCliente(miRegistro.horaSalida) + '</td></tr>';
-                    html += '</tbody></table>';
-                    contenedor.innerHTML = html;
-                } else { contenedor.innerHTML = '<p class="loading">No hay registros</p>'; }
-            } catch (error) { contenedor.innerHTML = '<p class="error">Error al cargar: ' + error.message + '</p>'; }
+            const data = await llamarAppsScript({ accion: 'listar_asistencias' });
+            const hoy = obtenerFechaHoyDisplay();
+            const regs = (data.registros || []).filter(r => r.usuario === usuarioActual && formatearFechaCliente(r.fechaEntrada) === hoy);
+            const cont = document.getElementById('mi-registro-hoy');
+            if (!regs.length) { cont.innerHTML = `<p class="loading">No has registrado asistencia hoy (${hoy})</p>`; return; }
+            const r = regs[regs.length - 1];
+            cont.innerHTML = `<table><tbody><tr><td><strong>Entrada:</strong></td><td>${formatearHoraCliente(r.horaEntrada)}</td></tr><tr><td><strong>Comida In:</strong></td><td>${formatearHoraCliente(r.horaIniRef)}</td></tr><tr><td><strong>Comida Out:</strong></td><td>${formatearHoraCliente(r.horaFinRef)}</td></tr><tr><td><strong>Salida:</strong></td><td>${formatearHoraCliente(r.horaSalida)}</td></tr></tbody></table>`;
         }
-
-        // ==================== PANEL EMPRESA ====================
         function inicializarMapa(lat, lng) {
-            if (mapaEmpresa) { mapaEmpresa.remove(); mapaEmpresa = null; }
-            var latDefault = lat && !isNaN(parseFloat(lat)) ? parseFloat(lat) : 10.4806;
-            var lngDefault = lng && !isNaN(parseFloat(lng)) ? parseFloat(lng) : -66.9036;
-            mapaEmpresa = L.map('mapa-empresa').setView([latDefault, lngDefault], 15);
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 }).addTo(mapaEmpresa);
-            marcadorEmpresa = L.marker([latDefault, lngDefault], { draggable: true }).addTo(mapaEmpresa);
-            marcadorEmpresa.on('dragend', function(e) {
-                var pos = e.target.getLatLng();
+            if (mapaEmpresa) mapaEmpresa.remove();
+            mapaEmpresa = L.map('mapa-empresa').setView([parseFloat(lat) || 10.4806, parseFloat(lng) || -66.9036], 15);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(mapaEmpresa);
+            marcadorEmpresa = L.marker([parseFloat(lat) || 10.4806, parseFloat(lng) || -66.9036], { draggable: true }).addTo(mapaEmpresa);
+            marcadorEmpresa.on('dragend', e => {
+                const pos = e.target.getLatLng();
                 document.getElementById('empresa-latitud').value = pos.lat.toFixed(7);
                 document.getElementById('empresa-longitud').value = pos.lng.toFixed(7);
             });
-            mapaEmpresa.on('click', function(e) {
-                marcadorEmpresa.setLatLng(e.latlng);
-                document.getElementById('empresa-latitud').value = e.latlng.lat.toFixed(7);
-                document.getElementById('empresa-longitud').value = e.latlng.lng.toFixed(7);
-            });
         }
-        function usarMiUbicacionActual() {
-            if (!navigator.geolocation) { alert('❌ Tu navegador no soporta geolocalización'); return; }
-            var msg = document.getElementById('msg-empresa');
-            msg.innerText = '📍 Obteniendo tu ubicación...'; msg.style.color = 'blue';
-            navigator.geolocation.getCurrentPosition(
-                function(position) {
-                    var lat = position.coords.latitude;
-                    var lng = position.coords.longitude;
-                    document.getElementById('empresa-latitud').value = lat.toFixed(7);
-                    document.getElementById('empresa-longitud').value = lng.toFixed(7);
-                    if (mapaEmpresa) { mapaEmpresa.setView([lat, lng], 17); marcadorEmpresa.setLatLng([lat, lng]); }
-                    else { inicializarMapa(lat, lng); }
-                    msg.innerText = '✅ Ubicación actual obtenida. Ajusta el marcador si es necesario.';
-                    msg.style.color = 'green';
-                },
-                function(error) {
-                    var mensaje = '❌ Error al obtener ubicación.';
-                    if (error.code === error.PERMISSION_DENIED) mensaje = '❌ Debes autorizar el acceso a la ubicación.';
-                    msg.innerText = mensaje; msg.style.color = 'red';
-                },
-                { enableHighAccuracy: true }
-            );
-        }
-        function actualizarMapaManual() {
-            var lat = parseFloat(document.getElementById('empresa-latitud').value);
-            var lng = parseFloat(document.getElementById('empresa-longitud').value);
-            if (!isNaN(lat) && !isNaN(lng) && mapaEmpresa) {
-                mapaEmpresa.setView([lat, lng], 17);
-                marcadorEmpresa.setLatLng([lat, lng]);
+        window.usarMiUbicacionActual = () => navigator.geolocation?.getCurrentPosition(p => {
+            document.getElementById('empresa-latitud').value = p.coords.latitude.toFixed(7);
+            document.getElementById('empresa-longitud').value = p.coords.longitude.toFixed(7);
+            inicializarMapa(p.coords.latitude, p.coords.longitude);
+        });
+        window.actualizarMapaManual = () => inicializarMapa(document.getElementById('empresa-latitud').value, document.getElementById('empresa-longitud').value);
+        window.cargarDatosEmpresa = async () => {
+            const data = await llamarAppsScript({ accion: 'obtener_empresa' });
+            if (data.exito && data.empresa) {
+                document.getElementById('empresa-nombre').value = data.empresa.nombre;
+                document.getElementById('empresa-slogan').value = data.empresa.slogan;
+                document.getElementById('empresa-direccion').value = data.empresa.direccion;
+                document.getElementById('empresa-latitud').value = data.empresa.latitud;
+                document.getElementById('empresa-longitud').value = data.empresa.longitud;
+                inicializarMapa(data.empresa.latitud, data.empresa.longitud);
             }
-        }
-        async function cargarDatosEmpresa() {
-            var msg = document.getElementById('msg-empresa');
-            msg.innerText = '⏳ Cargando...'; msg.style.color = 'blue';
-            try {
-                var data = await llamarAppsScript({ accion: 'obtener_empresa' });
-                if (data.exito && data.empresa) {
-                    document.getElementById('empresa-nombre').value = data.empresa.nombre;
-                    document.getElementById('empresa-slogan').value = data.empresa.slogan;
-                    document.getElementById('empresa-direccion').value = data.empresa.direccion;
-                    document.getElementById('empresa-latitud').value = data.empresa.latitud;
-                    document.getElementById('empresa-longitud').value = data.empresa.longitud;
-                    setTimeout(function() { inicializarMapa(data.empresa.latitud, data.empresa.longitud); }, 100);
-                    msg.innerText = '✅ Datos cargados correctamente'; msg.style.color = 'green';
-                } else {
-                    msg.innerText = '⚠️ No hay datos guardados aún'; msg.style.color = 'orange';
-                    setTimeout(function() { inicializarMapa(); }, 100);
-                }
-            } catch (error) { msg.innerText = '❌ Error al cargar'; msg.style.color = 'red'; }
-        }
-        async function guardarDatosEmpresa() {
-            var data = {
+        };
+        window.guardarDatosEmpresa = async () => {
+            const payload = {
                 accion: 'guardar_empresa',
                 nombre: document.getElementById('empresa-nombre').value.trim(),
                 slogan: document.getElementById('empresa-slogan').value.trim(),
@@ -1439,225 +1265,52 @@
                 latitud: document.getElementById('empresa-latitud').value.trim(),
                 longitud: document.getElementById('empresa-longitud').value.trim()
             };
-            var msg = document.getElementById('msg-empresa');
-            if (!data.nombre) { msg.innerText = '❌ El nombre de la empresa es obligatorio'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Guardando...'; msg.style.color = 'blue';
-            try {
-                var res = await llamarAppsScript(data);
-                if (res.exito) {
-                    msg.innerText = '✅ ' + res.mensaje; msg.style.color = 'green';
-                    infoEmpresaGlobal = { nombre: data.nombre, slogan: data.slogan, direccion: data.direccion, latitud: data.latitud, longitud: data.longitud };
-                    document.getElementById('login-titulo').innerText = '🏢 ' + data.nombre;
-                    document.getElementById('login-slogan').innerText = data.slogan ? '"' + data.slogan + '"' : '';
-                    document.getElementById('login-direccion').innerText = data.direccion || '';
-                } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
-            } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        // ==================== SALIDA ADMIN ====================
-        function abrirModalSalidaAdmin(usuario, nombre, fecha) {
-            salidaAdminUsuario = usuario;
-            salidaAdminFecha = fecha;
-            document.getElementById('salida-nombre-display').innerText = nombre;
-            document.getElementById('salida-fecha-display').innerText = fecha;
-            document.getElementById('salida-justificacion').value = '';
-            document.getElementById('msg-salida-admin').innerText = '';
-            document.getElementById('modal-salida-admin').style.display = 'block';
-        }
-        function cerrarModalSalidaAdmin() {
-            document.getElementById('modal-salida-admin').style.display = 'none';
-            salidaAdminUsuario = null;
-            salidaAdminFecha = null;
-        }
-        async function confirmarSalidaAdmin() {
-            var just = document.getElementById('salida-justificacion').value.trim();
-            var msg = document.getElementById('msg-salida-admin');
-            if (just.length < 10) { msg.innerText = '❌ La justificación debe tener al menos 10 caracteres'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Registrando...'; msg.style.color = 'blue';
-            try {
-                var data = await llamarAppsScript({
-                    accion: 'marcar_salida_admin',
-                    usuario: salidaAdminUsuario,
-                    fecha: salidaAdminFecha,
-                    justificacion: just,
-                    admin: nombreUsuarioActual
-                });
-                if (data.exito) {
-                    msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
-                    setTimeout(function() { cerrarModalSalidaAdmin(); cargarAsistencias(true); }, 1500);
-                } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
-            } catch (e) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        // ==================== CRUD TURNOS ====================
-        function obtenerDiasSeleccionados(prefijo) {
-            var dias = [];
-            for (var d = 0; d <= 6; d++) {
-                var chk = document.getElementById(prefijo + d);
-                if (chk && chk.checked) dias.push(String(d));
-            }
-            return dias.join(',');
-        }
-        function formatearDiasTexto(csv) {
-            var nombres = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-            if (!csv) return '-';
-            return String(csv).split(',').map(function(d) {
-                var idx = parseInt(d.trim());
-                return nombres[idx] || '';
-            }).filter(Boolean).join(', ');
-        }
+            const res = await llamarAppsScript(payload);
+            document.getElementById('msg-empresa').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
+        };
+        window.abrirModalSalidaAdmin = (u, n, f) => { salidaAdminUsuario = u; salidaAdminFecha = f; document.getElementById('salida-nombre-display').innerText = n; document.getElementById('salida-fecha-display').innerText = f; document.getElementById('modal-salida-admin').style.display = 'block'; };
+        window.cerrarModalSalidaAdmin = () => { document.getElementById('modal-salida-admin').style.display = 'none'; };
+        window.confirmarSalidaAdmin = async () => {
+            const just = document.getElementById('salida-justificacion').value.trim();
+            if (just.length < 10) return;
+            const res = await llamarAppsScript({ accion: 'marcar_salida_admin', usuario: salidaAdminUsuario, fecha: salidaAdminFecha, justificacion: just, admin: nombreUsuarioActual });
+            if (res.exito) { cerrarModalSalidaAdmin(); cargarAsistencias(true); }
+        };
         async function cargarTurnosEnSelects() {
-            try {
-                var data = await llamarAppsScript({ accion: 'listar_turnos' });
-                if (data.exito && data.turnos) {
-                    turnosGlobal = data.turnos;
-                    ['emp-turnoId', 'editar-turnoId'].forEach(function(selId) {
-                        var sel = document.getElementById(selId);
-                        if (!sel) return;
-                        var valActual = sel.value;
-                        sel.innerHTML = '<option value="">-- Sin turno --</option>';
-                        turnosGlobal.forEach(function(t) {
-                            var opt = document.createElement('option');
-                            opt.value = t.id;
-                            opt.textContent = t.nombre + ' (' + t.horaEntrada + ' - ' + t.horaSalida + ')';
-                            sel.appendChild(opt);
-                        });
-                        if (valActual) sel.value = valActual;
-                    });
-                }
-            } catch (e) { console.error('Error cargando turnos:', e); }
+            const data = await llamarAppsScript({ accion: 'listar_turnos' });
+            turnosGlobal = data.turnos || [];
+            ['emp-turnoId', 'editar-turnoId'].forEach(id => {
+                const sel = document.getElementById(id);
+                if (!sel) return;
+                sel.innerHTML = '<option value="">-- Sin turno --</option>';
+                turnosGlobal.forEach(t => sel.add(new Option(`${t.nombre} (${t.horaEntrada}-${t.horaSalida})`, t.id)));
+            });
         }
-        async function crearTurno() {
-            var nombre = document.getElementById('turno-nombre').value.trim();
-            var descripcion = document.getElementById('turno-descripcion').value.trim();
-            var horaEntrada = document.getElementById('turno-entrada').value;
-            var horaSalida = document.getElementById('turno-salida').value;
-            var toleranciaMinutos = parseInt(document.getElementById('turno-tolerancia').value) || 0;
-            var diasLaborables = obtenerDiasSeleccionados('dia-');
-            var msg = document.getElementById('msg-turno');
-            if (!nombre || !horaEntrada || !horaSalida) { msg.innerText = '❌ Nombre, hora de entrada y salida son obligatorios'; msg.style.color = 'red'; return; }
-            if (!diasLaborables) { msg.innerText = '❌ Selecciona al menos un día laborable'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Guardando turno...'; msg.style.color = 'blue';
-            try {
-                var res = await llamarAppsScript({
-                    accion: 'crear_turno', nombre: nombre, descripcion: descripcion,
-                    horaEntrada: horaEntrada, horaSalida: horaSalida,
-                    toleranciaMinutos: toleranciaMinutos, diasLaborables: diasLaborables
-                });
-                if (res.exito) {
-                    msg.innerText = '✅ ' + res.mensaje; msg.style.color = 'green';
-                    document.getElementById('turno-nombre').value = '';
-                    document.getElementById('turno-descripcion').value = '';
-                    await cargarTurnos();
-                    await cargarTurnosEnSelects();
-                } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
-            } catch (e) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-        async function cargarTurnos() {
-            var cont = document.getElementById('tabla-turnos');
-            cont.innerHTML = '<p class="loading">Cargando turnos...</p>';
-            try {
-                var data = await llamarAppsScript({ accion: 'listar_turnos' });
-                if (data.exito && data.turnos && data.turnos.length > 0) {
-                    turnosGlobal = data.turnos;
-                    var html = '<div class="tabla-scroll"><table><thead><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Tolerancia</th><th>Días Laborables</th><th>Descripción</th><th>Acciones</th></tr></thead><tbody>';
-                    data.turnos.forEach(function(t) {
-                        html += '<tr>';
-                        html += '<td><strong>' + escHtml(t.nombre) + '</strong></td>';
-                        html += '<td>' + escHtml(t.horaEntrada) + '</td>';
-                        html += '<td>' + escHtml(t.horaSalida) + '</td>';
-                        html += '<td>' + t.toleranciaMinutos + ' min</td>';
-                        html += '<td>' + formatearDiasTexto(t.diasLaborables) + '</td>';
-                        html += '<td>' + escHtml(t.descripcion || '-') + '</td>';
-                        html += '<td>';
-                        html += '<button class="btn-small btn-warning" onclick="abrirModalEditarTurno(\'' + escHtml(t.id) + '\')">✏️</button>';
-                        html += '<button class="btn-small btn-danger" onclick="eliminarTurno(\'' + escHtml(t.id) + '\')">🗑️</button>';
-                        html += '</td>';
-                        html += '</tr>';
-                    });
-                    html += '</tbody></table></div>';
-                    cont.innerHTML = html;
-                } else {
-                    turnosGlobal = [];
-                    cont.innerHTML = '<p class="loading">No hay turnos configurados</p>';
-                }
-            } catch (e) { cont.innerHTML = '<p class="error">Error al cargar turnos</p>'; }
-        }
-        function abrirModalEditarTurno(id) {
-            var t = turnosGlobal.find(function(x) { return x.id === id; });
-            if (!t) return;
-            document.getElementById('edit-turno-id').value = t.id;
-            document.getElementById('edit-turno-nombre').value = t.nombre;
-            document.getElementById('edit-turno-descripcion').value = t.descripcion || '';
-            document.getElementById('edit-turno-entrada').value = t.horaEntrada;
-            document.getElementById('edit-turno-salida').value = t.horaSalida;
-            document.getElementById('edit-turno-tolerancia').value = t.toleranciaMinutos || 0;
-            var diasArr = String(t.diasLaborables || '').split(',').map(function(x) { return x.trim(); });
-            for (var d = 0; d <= 6; d++) {
-                var chk = document.getElementById('edit-dia-' + d);
-                if (chk) chk.checked = diasArr.indexOf(String(d)) !== -1;
-            }
-            document.getElementById('msg-editar-turno').innerText = '';
-            document.getElementById('modal-editar-turno').style.display = 'block';
-        }
-        function cerrarModalEditarTurno() { document.getElementById('modal-editar-turno').style.display = 'none'; }
-        async function guardarEdicionTurno() {
-            var id = document.getElementById('edit-turno-id').value;
-            var nombre = document.getElementById('edit-turno-nombre').value.trim();
-            var descripcion = document.getElementById('edit-turno-descripcion').value.trim();
-            var horaEntrada = document.getElementById('edit-turno-entrada').value;
-            var horaSalida = document.getElementById('edit-turno-salida').value;
-            var toleranciaMinutos = parseInt(document.getElementById('edit-turno-tolerancia').value) || 0;
-            var diasLaborables = obtenerDiasSeleccionados('edit-dia-');
-            var msg = document.getElementById('msg-editar-turno');
-            if (!nombre || !horaEntrada || !horaSalida) { msg.innerText = '❌ Completa los campos obligatorios'; msg.style.color = 'red'; return; }
-            if (!diasLaborables) { msg.innerText = '❌ Selecciona al menos un día'; msg.style.color = 'red'; return; }
-            msg.innerText = '⏳ Guardando...'; msg.style.color = 'blue';
-            try {
-                var res = await llamarAppsScript({
-                    accion: 'editar_turno', id: id, nombre: nombre, descripcion: descripcion,
-                    horaEntrada: horaEntrada, horaSalida: horaSalida,
-                    toleranciaMinutos: toleranciaMinutos, diasLaborables: diasLaborables
-                });
-                if (res.exito) {
-                    msg.innerText = '✅ ' + res.mensaje; msg.style.color = 'green';
-                    setTimeout(function() { cerrarModalEditarTurno(); cargarTurnos(); cargarTurnosEnSelects(); }, 900);
-                } else { msg.innerText = '❌ ' + res.mensaje; msg.style.color = 'red'; }
-            } catch (e) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-        async function eliminarTurno(id) {
-            if (!confirm('¿Eliminar este turno?')) return;
-            try {
-                var res = await llamarAppsScript({ accion: 'eliminar_turno', id: id });
-                if (res.exito) { alert('✅ ' + res.mensaje); cargarTurnos(); cargarTurnosEnSelects(); }
-                else { alert('❌ ' + res.mensaje); }
-            } catch (e) { alert('❌ Error de conexión'); }
-        }
-
-        // ==================== CERRAR SESIÓN ====================
-        function cerrarSesion() {
-            usuarioActual = null; nombreUsuarioActual = null; detenerCamara();
+        window.crearTurno = async () => {
+            const dias = [0,1,2,3,4,5,6].filter(d => document.getElementById('dia-' + d).checked).join(',');
+            const res = await llamarAppsScript({ accion: 'crear_turno', nombre: document.getElementById('turno-nombre').value.trim(), descripcion: document.getElementById('turno-descripcion').value.trim(), horaEntrada: document.getElementById('turno-entrada').value, horaSalida: document.getElementById('turno-salida').value, toleranciaMinutos: parseInt(document.getElementById('turno-tolerancia').value) || 0, diasLaborables: dias });
+            document.getElementById('msg-turno').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
+            if (res.exito) { cargarTurnos(); cargarTurnosEnSelects(); }
+        };
+        window.cargarTurnos = async () => {
+            const data = await llamarAppsScript({ accion: 'listar_turnos' });
+            turnosGlobal = data.turnos || [];
+            let html = '<table><thead><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Acciones</th></tr></thead><tbody>';
+            turnosGlobal.forEach(t => { html += `<tr><td>${escHtml(t.nombre)}</td><td>${escHtml(t.horaEntrada)}</td><td>${escHtml(t.horaSalida)}</td><td><button class="btn-small btn-danger" onclick="eliminarTurno('${escHtml(t.id)}')">🗑️</button></td></tr>`; });
+            document.getElementById('tabla-turnos').innerHTML = html + '</tbody></table>';
+        };
+        window.eliminarTurno = async id => { await llamarAppsScript({ accion: 'eliminar_turno', id }); cargarTurnos(); cargarTurnosEnSelects(); };
+        window.cerrarSesion = () => {
+            usuarioActual = null; nombreUsuarioActual = null; detenerCamara(); resetearEstadoLiveness('');
             document.getElementById('pantalla-usuario').classList.remove('activa');
             document.getElementById('pantalla-admin').classList.remove('activa');
-            document.getElementById('usuario').value = '';
-            document.getElementById('password').value = '';
-            document.getElementById('msg-login').innerText = '';
-            document.getElementById('msg-user').innerText = '';
-            document.getElementById('msg-crear').innerText = '';
             document.getElementById('main-container').classList.add('login-container');
             document.getElementById('pantalla-login').classList.add('activa');
-        }
-
-        document.getElementById('password').addEventListener('keypress', function(e) { if (e.key === 'Enter') iniciarSesion(); });
-
-        // ==================== INICIALIZACIÓN ====================
-        window.addEventListener('DOMContentLoaded', function() {
+        };
+        document.getElementById('password').addEventListener('keypress', e => { if (e.key === 'Enter') iniciarSesion(); });
+        window.addEventListener('DOMContentLoaded', () => {
             cargarInfoEmpresaLogin();
-            if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('sw.js').catch(function(err) {
-                    console.log('SW no registrado:', err);
-                });
-            }
+            if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
         });
     </script>
 </body>
