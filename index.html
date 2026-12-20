@@ -264,6 +264,11 @@
                     </div>
                 </div>
                 <button onclick="cargarAsistencias(true)" style="margin-bottom: 10px;">🔄 Cargar Todos los Registros</button>
+                <div class="barra-acciones-personal" style="margin-bottom: 10px;">
+    <button onclick="cargarAsistencias(true)">🔄 Cargar Todos los Registros</button>
+    <button class="btn-success" onclick="exportarAsistenciasCSV()">📥 Exportar CSV</button>
+    <button class="btn-info" onclick="imprimirAsistencias()">🖨️ Imprimir</button>
+</div>
                 <div id="tabla-asistencias"><p class="loading">Haz clic en "Cargar Registros" para ver</p></div>
             </div>
 
@@ -1312,6 +1317,130 @@
             cargarInfoEmpresaLogin();
             if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
         });
+        function obtenerRegistrosAsistenciasFiltrados() {
+    const trabajador = document.getElementById('filtro-trabajador').value;
+    const desde = document.getElementById('filtro-desde').value;
+    const hasta = document.getElementById('filtro-hasta').value;
+    const tsDesde = desde ? fechaATimestamp(desde) : null;
+    const tsHasta = hasta ? fechaATimestamp(hasta) : null;
+
+    return (todosLosRegistros || [])
+        .filter(function(r) {
+            if (trabajador !== 'todos' && r.usuario !== trabajador) return false;
+            const ts = fechaATimestamp(r.fechaEntrada);
+            if (tsDesde !== null || tsHasta !== null) {
+                if (ts === null) return false;
+                if (tsDesde !== null && ts < tsDesde) return false;
+                if (tsHasta !== null && ts > tsHasta) return false;
+            }
+            return true;
+        })
+        .sort(function(a, b) {
+            return (fechaATimestamp(b.fechaEntrada) || 0) - (fechaATimestamp(a.fechaEntrada) || 0);
+        });
+}
+
+function formatearHoraExportacion(valor) {
+    const txt = formatearHoraCliente(valor);
+    if (!txt || txt === '-') return '-';
+    return String(txt).replace(/<[^>]*>/g, '').trim();
+}
+
+async function asegurarMapaCedulasEmpleados() {
+    if (!empleadosGlobal || empleadosGlobal.length === 0) {
+        try {
+            const data = await llamarAppsScript({ accion: 'listar_empleados' });
+            if (data.exito && Array.isArray(data.empleados)) {
+                empleadosGlobal = data.empleados;
+            }
+        } catch (e) {
+            console.error('No se pudieron cargar empleados para cédulas:', e);
+        }
+    }
+    const mapa = {};
+    (empleadosGlobal || []).forEach(function(emp) {
+        if (emp.usuario) mapa[String(emp.usuario).trim().toLowerCase()] = emp.cedula || '-';
+    });
+    return mapa;
+}
+
+window.exportarAsistenciasCSV = async function() {
+    const filtrados = obtenerRegistrosAsistenciasFiltrados();
+    if (!filtrados.length) {
+        alert('No hay registros de asistencia para exportar.');
+        return;
+    }
+    const mapaCedulas = await asegurarMapaCedulasEmpleados();
+    const filas = [['Cedula', 'Nombre y Apellido', 'Fecha', 'Hora de Entrada', 'Hora de Salida']];
+
+    filtrados.forEach(function(reg) {
+        const cedula = mapaCedulas[String(reg.usuario || '').trim().toLowerCase()] || reg.cedula || '-';
+        filas.push([
+            cedula,
+            reg.nombre || reg.usuario || '-',
+            formatearFechaCliente(reg.fechaEntrada),
+            formatearHoraExportacion(reg.horaEntrada),
+            formatearHoraExportacion(reg.horaSalida)
+        ]);
+    });
+
+    const csv = filas.map(function(row) {
+        return row.map(function(val) {
+            return '"' + String(val == null ? '' : val).replace(/"/g, '""') + '"';
+        }).join(';');
+    }).join('\r\n');
+
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre.replace(/\s+/g, '_') : 'Asistencias';
+    a.href = url;
+    a.download = nombreEmp + '_Asistencias.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+};
+
+window.imprimirAsistencias = async function() {
+    const filtrados = obtenerRegistrosAsistenciasFiltrados();
+    if (!filtrados.length) {
+        alert('No hay registros de asistencia para imprimir.');
+        return;
+    }
+    const mapaCedulas = await asegurarMapaCedulasEmpleados();
+    const nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre : 'Control de Asistencia';
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) {
+        alert('Habilita las ventanas emergentes para imprimir.');
+        return;
+    }
+
+    const filasHtml = filtrados.map(function(reg) {
+        const cedula = mapaCedulas[String(reg.usuario || '').trim().toLowerCase()] || reg.cedula || '-';
+        return '<tr>' +
+            '<td>' + escHtml(cedula) + '</td>' +
+            '<td>' + escHtml(reg.nombre || reg.usuario || '-') + '</td>' +
+            '<td>' + escHtml(formatearFechaCliente(reg.fechaEntrada)) + '</td>' +
+            '<td>' + escHtml(formatearHoraExportacion(reg.horaEntrada)) + '</td>' +
+            '<td>' + escHtml(formatearHoraExportacion(reg.horaSalida)) + '</td>' +
+            '</tr>';
+    }).join('');
+
+    const html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte de Asistencias</title>' +
+        '<style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#222;}h2{color:#007bff;margin-bottom:6px;}' +
+        'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px;}th,td{border:1px solid #ccc;padding:7px;text-align:left;}' +
+        'th{background:#007bff;color:#fff;}@media print{.no-print{display:none;}}</style></head><body>' +
+        '<h2>' + escHtml(nombreEmp) + ' — Reporte de Asistencias</h2>' +
+        '<table><thead><tr><th>Cédula</th><th>Nombre y Apellido</th><th>Fecha</th><th>Hora de Entrada</th><th>Hora de Salida</th></tr></thead><tbody>' +
+        filasHtml + '</tbody></table>' +
+        '<div class="no-print" style="margin-top:16px;"><button onclick="window.print()">🖨️ Imprimir</button></div>' +
+        '<script>window.onload=function(){window.print();};<\/script></body></html>';
+
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+};
     </script>
 </body>
 </html>
