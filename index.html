@@ -205,10 +205,10 @@
             <div id="sec-empleados" class="seccion-admin activa">
                 <h3>➕ Registrar Nuevo Empleado</h3>
                 <div class="grid-2">
-                    <div class="form-group"><label>Usuario:</label><input type="text" id="emp-usuario" placeholder="usuario123" autocomplete="off"></div>
+                    <div class="form-group"><label>Usuario (cédula):</label><input type="text" id="emp-usuario" placeholder="12345678" autocomplete="off" oninput="sincronizarCedulaDesdeUsuario()"></div>
                     <div class="form-group"><label>Password:</label><input type="text" id="emp-password" placeholder="contraseña" autocomplete="new-password"></div>
                     <div class="form-group"><label>Nombre y Apellido:</label><input type="text" id="emp-nombre" placeholder="Juan Pérez"></div>
-                    <div class="form-group"><label>Cédula (único):</label><input type="text" id="emp-cedula" placeholder="V-12345678" autocomplete="off"></div>
+                    <div class="form-group"><label>Cédula (único):</label><input type="text" id="emp-cedula" placeholder="Auto (V- / E-)" autocomplete="off" readonly disabled style="background:#e9ecef;color:#495057;cursor:not-allowed;"></div>
                     <div class="form-group"><label>Área:</label><input type="text" id="emp-area" placeholder="Ventas"></div>
                     <div class="form-group"><label>Cargo:</label><input type="text" id="emp-cargo" placeholder="Vendedor"></div>
                     <div class="form-group"><label>Perfil:</label><select id="emp-perfil"><option value="usuario">Usuario</option><option value="admin">Administrador</option></select></div>
@@ -222,6 +222,10 @@
                 </div>
                 <button class="btn-success" onclick="crearEmpleado()">💾 Guardar Empleado</button>
                 <p id="msg-crear" class="exito"></p>
+                <div id="box-wa-creado" style="display:none;background:#e8f5e9;border:1px solid #28a745;border-radius:8px;padding:12px;margin-top:10px;text-align:center;">
+                    <div style="font-size:13px;color:#1b5e20;margin-bottom:8px;" id="texto-wa-creado"></div>
+                    <button type="button" class="btn-success" style="width:auto;margin-top:0;padding:10px 18px;font-size:14px;" onclick="enviarWhatsAppCreado()">📲 Enviar accesos por WhatsApp</button>
+                </div>
 
                 <h3>📋 Lista de Empleados</h3>
                 <div class="barra-acciones-personal">
@@ -388,9 +392,11 @@
                     <div class="form-group"><label>📧 Correo:</label><input type="email" id="editar-correo" placeholder="juan@empresa.com"></div>
                 </div>
                 <div class="form-group"><label>🕐 Turno Asignado:</label><select id="editar-turnoId"><option value="">-- Sin turno --</option></select></div>
+                <div class="form-group"><label>🔑 Contraseña para enviar por WhatsApp (opcional):</label><input type="text" id="editar-password-wa" placeholder="Dejar vacío si no deseas incluirla" autocomplete="off"></div>
                 <p id="msg-editar" class="error"></p>
                 <div class="modal-buttons">
                     <button onclick="guardarEdicionEmpleado()" class="btn-success">💾 Guardar Cambios</button>
+                    <button type="button" onclick="enviarWhatsAppEdicion()" class="btn-info">📲 WhatsApp</button>
                     <button onclick="cerrarModalEditar()" class="btn-secondary">❌ Cancelar</button>
                 </div>
             </div>
@@ -498,7 +504,49 @@
 
         let usuarioActual = null, nombreUsuarioActual = null, deferredPrompt = null, streamCamara = null;
         let fotoBase64 = null, tipoRegistroActual = null, coordenadasGPS = null, todosLosRegistros = [];
-        let empleadoEditando = null, mapaEmpresa = null, marcadorEmpresa = null, circuloEmpresa = null;
+        let empleadoEditando = null, datosEmpleadoEditando = null, ultimoEmpleadoCreado = null, mapaEmpresa = null, marcadorEmpresa = null, circuloEmpresa = null;
+        const URL_APP_ASISTENCIA = "https://control-de-asistencia-tan.vercel.app";
+        function formatearCedulaVE(valor) {
+            const digits = String(valor || '').replace(/\D/g, '');
+            if (!digits) return '';
+            const prefijo = Number(digits) > 81000000 ? 'E-' : 'V-';
+            return prefijo + digits;
+        }
+        window.sincronizarCedulaDesdeUsuario = () => {
+            const u = document.getElementById('emp-usuario');
+            const c = document.getElementById('emp-cedula');
+            if (!u || !c) return;
+            const digits = u.value.replace(/\D/g, '');
+            u.value = digits;
+            c.value = formatearCedulaVE(digits);
+        };
+        function normalizarTelefonoWA(celular) {
+            let d = String(celular || '').replace(/\D/g, '');
+            if (!d) return '';
+            if (d.startsWith('0')) d = '58' + d.slice(1);
+            else if (!d.startsWith('58') && d.length === 10) d = '58' + d;
+            return d;
+        }
+        function abrirWhatsAppCredenciales({ nombre, usuario, password, celular }) {
+            const passLinea = password ? `Contraseña: ${password}` : 'Contraseña: (la configurada actualmente)';
+            const texto = `Hola ${nombre || ''}, aquí tienes tus accesos al Control de Asistencia:\nApp: ${URL_APP_ASISTENCIA}\nUsuario: ${usuario}\n${passLinea}`;
+            const phone = normalizarTelefonoWA(celular);
+            const url = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(texto)}` : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+        window.enviarWhatsAppCreado = () => {
+            if (!ultimoEmpleadoCreado) return;
+            abrirWhatsAppCredenciales(ultimoEmpleadoCreado);
+        };
+        window.enviarWhatsAppEdicion = () => {
+            if (!datosEmpleadoEditando) return;
+            abrirWhatsAppCredenciales({
+                nombre: datosEmpleadoEditando.nombre,
+                usuario: datosEmpleadoEditando.usuario,
+                password: document.getElementById('editar-password-wa').value.trim(),
+                celular: document.getElementById('editar-celular').value.trim()
+            });
+        };
         let infoEmpresaGlobal = null, salidaAdminUsuario = null, salidaAdminFecha = null;
         let turnosGlobal = [], empleadosGlobal = [], reportePersonalActual = null;
         let detenerBucleFacial = null, livenessOk = false, fotoValidadaEnVivo = false;
@@ -774,9 +822,21 @@
             if (d.exito) { cerrarModalCambiarPassAdmin(); alert('✅ Contraseña actualizada.'); cerrarSesion(); } else document.getElementById('msg-cambiar-pass-admin').innerText = '❌ ' + d.mensaje;
         };
         window.crearEmpleado = async () => {
+            sincronizarCedulaDesdeUsuario();
+            const usuario = document.getElementById('emp-usuario').value.trim();
+            const password = document.getElementById('emp-password').value.trim();
+            const nombre = document.getElementById('emp-nombre').value.trim();
+            const cedula = document.getElementById('emp-cedula').value.trim() || formatearCedulaVE(usuario);
+            const celular = document.getElementById('emp-celular').value.trim();
             const fi = document.getElementById('emp-fechaIngreso').value;
-            const res = await llamarAppsScript({ accion: 'crear_empleado', usuario: document.getElementById('emp-usuario').value.trim(), password: document.getElementById('emp-password').value.trim(), nombre: document.getElementById('emp-nombre').value.trim(), cedula: document.getElementById('emp-cedula').value.trim(), area: document.getElementById('emp-area').value.trim(), cargo: document.getElementById('emp-cargo').value.trim(), perfil: document.getElementById('emp-perfil').value, celular: document.getElementById('emp-celular').value.trim(), correo: document.getElementById('emp-correo').value.trim(), fechaIngreso: fi ? formatearFechaCliente(fi) : '', turnoId: document.getElementById('emp-turnoId').value });
+            const res = await llamarAppsScript({ accion: 'crear_empleado', usuario, password, nombre, cedula, area: document.getElementById('emp-area').value.trim(), cargo: document.getElementById('emp-cargo').value.trim(), perfil: document.getElementById('emp-perfil').value, celular, correo: document.getElementById('emp-correo').value.trim(), fechaIngreso: fi ? formatearFechaCliente(fi) : '', turnoId: document.getElementById('emp-turnoId').value });
             document.getElementById('msg-crear').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
+            if (res.exito) {
+                ultimoEmpleadoCreado = { nombre, usuario, password, celular };
+                document.getElementById('texto-wa-creado').innerText = `Empleado "${nombre}" listo. Puedes enviar su enlace y credenciales por WhatsApp.`;
+                document.getElementById('box-wa-creado').style.display = 'block';
+                cargarEmpleados();
+            }
         };
         window.cargarEmpleados = async () => {
             if (!turnosGlobal.length) await cargarTurnosEnSelects();
@@ -790,13 +850,14 @@
         };
         window.eliminarEmpleado = async u => { if (confirm(`¿Eliminar usuario "${u}"?`)) { const r = await llamarAppsScript({ accion: 'eliminar_empleado', usuario: u }); alert((r.exito ? '✅ ' : '❌ ') + r.mensaje); if (r.exito) cargarEmpleados(); } };
         window.abrirModalEditar = u => {
-            const e = empleadosGlobal.find(x => x.usuario === u); if (!e) return; empleadoEditando = e.usuario;
+            const e = empleadosGlobal.find(x => x.usuario === u); if (!e) return; empleadoEditando = e.usuario; datosEmpleadoEditando = { ...e };
             document.getElementById('editar-nombre-display').innerText = e.nombre; document.getElementById('editar-usuario-display').innerText = e.usuario;
             document.getElementById('editar-cedula-display').innerText = e.cedula ? 'Cédula: ' + e.cedula : '';
             document.getElementById('editar-area').value = e.area || ''; document.getElementById('editar-cargo').value = e.cargo || '';
             document.getElementById('editar-perfil').value = e.perfil === 'admin' ? 'admin' : 'usuario';
             document.getElementById('editar-celular').value = e.celular || ''; document.getElementById('editar-correo').value = e.correo || '';
-            document.getElementById('editar-turnoId').value = e.turnoId || ''; document.getElementById('modal-editar-empleado').style.display = 'block';
+            document.getElementById('editar-turnoId').value = e.turnoId || ''; document.getElementById('editar-password-wa').value = '';
+            document.getElementById('modal-editar-empleado').style.display = 'block';
         };
         window.cerrarModalEditar = () => { document.getElementById('modal-editar-empleado').style.display = 'none'; empleadoEditando = null; };
         window.guardarEdicionEmpleado = async () => {
