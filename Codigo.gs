@@ -1,3 +1,8 @@
+const SPREADSHEET_ID = '16lNZjqLUGSRWVnWEGgWw3VnnN425FouaLEGtGzR6s2c';
+
+function getSS() {
+  return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+}
 // ==================== RECIBIR PETICIONES ====================
 function doPost(e) {
   let data;
