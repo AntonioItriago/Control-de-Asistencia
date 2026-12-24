@@ -263,12 +263,11 @@
                         </div>
                     </div>
                 </div>
-                <button onclick="cargarAsistencias(true)" style="margin-bottom: 10px;">🔄 Cargar Todos los Registros</button>
                 <div class="barra-acciones-personal" style="margin-bottom: 10px;">
-    <button onclick="cargarAsistencias(true)">🔄 Cargar Todos los Registros</button>
-    <button class="btn-success" onclick="exportarAsistenciasCSV()">📥 Exportar CSV</button>
-    <button class="btn-info" onclick="imprimirAsistencias()">🖨️ Imprimir</button>
-</div>
+                    <button onclick="cargarAsistencias(true)">🔄 Cargar Todos los Registros</button>
+                    <button class="btn-success" onclick="exportarAsistenciasCSV()">📥 Exportar CSV</button>
+                    <button class="btn-info" onclick="imprimirAsistencias()">🖨️ Imprimir</button>
+                </div>
                 <div id="tabla-asistencias"><p class="loading">Haz clic en "Cargar Registros" para ver</p></div>
             </div>
 
@@ -493,321 +492,165 @@
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script type="module">
-        import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+        import { startLivenessLoop, resetLivenessChecklist, captureCompressedPhoto } from "./liveness.js";
 
         const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbyQbUTVNd-yiG17x7AUOp8ko5LZlqGF4eDIc3L1TOuJTCStpMVmdGeXqmgX8WgvpYwo/exec";
 
-        const LIVENESS_CONFIG = {
-            minFaceWidthRatio: 0.24,
-            minFaceHeightRatio: 0.28,
-            maxCenterOffset: 0.16,
-            stableMsRequired: 900,
-            maxJitterPx: 18,
-            blinkClosedThreshold: 0.34,
-            blinkOpenThreshold: 0.45
-        };
+        let usuarioActual = null, nombreUsuarioActual = null, deferredPrompt = null, streamCamara = null;
+        let fotoBase64 = null, tipoRegistroActual = null, coordenadasGPS = null, todosLosRegistros = [];
+        let empleadoEditando = null, mapaEmpresa = null, marcadorEmpresa = null, circuloEmpresa = null;
+        let infoEmpresaGlobal = null, salidaAdminUsuario = null, salidaAdminFecha = null;
+        let turnosGlobal = [], empleadosGlobal = [], reportePersonalActual = null;
+        let detenerBucleFacial = null, livenessOk = false, fotoValidadaEnVivo = false;
 
-        let usuarioActual = null;
-        let nombreUsuarioActual = null;
-        let deferredPrompt = null;
-        let streamCamara = null;
-        let fotoBase64 = null;
-        let tipoRegistroActual = null;
-        let coordenadasGPS = null;
-        let todosLosRegistros = [];
-        let empleadoEditando = null;
-        let mapaEmpresa = null;
-        let marcadorEmpresa = null;
-        let infoEmpresaGlobal = null;
-        let salidaAdminUsuario = null;
-        let salidaAdminFecha = null;
-        let turnosGlobal = [];
-        let empleadosGlobal = [];
-        let reportePersonalActual = null;
+        const escHtml = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        const llamarAppsScript = async datos => JSON.parse(await (await fetch(URL_APPS_SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(datos), redirect: 'follow' })).text());
+        const esCoordValida = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
-        let faceLandmarker = null;
-        let faceLandmarkerLoading = null;
-        let rafId = null;
-        let lastVideoTime = -1;
-        let validacionFacialCompleta = false;
-        let fotoValidadaEnVivo = false;
-        let estadoLiveness = {
-            unSoloRostro: false,
-            tamanoOk: false,
-            centradoEstable: false,
-            parpadeoDetectado: false,
-            ojoCerradoVisto: false,
-            estableDesde: null,
-            ultimoCentro: null,
-            mirandoAlFrente: false
-        };
-
-        function setCheckUI(id, ok, textoOk, textoFail) {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.className = ok ? 'ok' : 'fail';
-            el.innerText = (ok ? '✅ ' : '❌ ') + (ok ? textoOk : textoFail);
+        function getEmpresaCoords(emp) {
+            if (!emp) return { lat: null, lng: null, radio: 100, valida: false };
+            let lat = parseFloat(emp.latitud ?? emp.lat), lng = parseFloat(emp.longitud ?? emp.lng);
+            if ((!Number.isFinite(lat) || !Number.isFinite(lng)) && typeof emp.ubicacion === 'string') {
+                const p = emp.ubicacion.split(',').map(v => parseFloat(v.trim()));
+                if (p.length === 2) { lat = p[0]; lng = p[1]; }
+            }
+            const rRaw = parseFloat(emp.radioholgura ?? emp.radioMetros ?? 100);
+            const radio = Number.isFinite(rRaw) && rRaw > 0 ? rRaw : 100;
+            return esCoordValida(lat, lng) ? { lat, lng, radio, valida: true } : { lat: null, lng: null, radio, valida: false };
         }
 
-        function resetearEstadoLiveness(mensaje) {
-            validacionFacialCompleta = false;
-            fotoValidadaEnVivo = false;
-            fotoBase64 = null;
-            estadoLiveness = {
-                unSoloRostro: false,
-                tamanoOk: false,
-                centradoEstable: false,
-                parpadeoDetectado: false,
-                ojoCerradoVisto: false,
-                estableDesde: null,
-                ultimoCentro: null,
-                mirandoAlFrente: false
-            };
-            setCheckUI('chk-rostro', false, '1 solo rostro', '1 solo rostro');
-            setCheckUI('chk-tamano', false, 'Encuadre OK', 'Tamaño encuadre');
-            setCheckUI('chk-centrado', false, 'Centrado y estable', 'Centrado y estable');
-            setCheckUI('chk-parpadeo', false, 'Parpadeo OK', 'Parpadeo en vivo');
-            const estadoEl = document.getElementById('liveness-estado');
-            if (estadoEl) estadoEl.innerText = mensaje || '⏳ Validando rostro...';
-            const btnCap = document.getElementById('btn-capturar');
-            if (btnCap) btnCap.disabled = true;
-            const btnConf = document.getElementById('btn-confirmar-foto');
-            if (btnConf) btnConf.disabled = true;
-            const msgCam = document.getElementById('msg-camara');
-            if (msgCam) msgCam.innerText = '';
-            const overlay = document.getElementById('overlay-facial');
-            if (overlay) {
-                const ctx = overlay.getContext('2d');
-                ctx.clearRect(0, 0, overlay.width, overlay.height);
-            }
+        function distanciaMetros(lat1, lon1, lat2, lon2) {
+            const R = 6371000, r = d => d * Math.PI / 180;
+            const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lon2 - lon1) / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
-        async function asegurarFaceLandmarker() {
-            if (faceLandmarker) return faceLandmarker;
-            if (!faceLandmarkerLoading) {
-                faceLandmarkerLoading = (async () => {
-                    const vision = await FilesetResolver.forVisionTasks(
-                        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-                    );
-                    faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
-                        baseOptions: {
-                            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-                            delegate: "GPU"
-                        },
-                        runningMode: "VIDEO",
-                        numFaces: 3,
-                        outputFaceBlendshapes: true
-                    });
-                    return faceLandmarker;
-                })().catch(err => {
-                    faceLandmarkerLoading = null;
-                    throw err;
-                });
-            }
-            return faceLandmarkerLoading;
-        }
-
-        function evaluarLandmarksRostro(landmarks, blendshapes, width, height) {
-            let minX = 1, maxX = 0, minY = 1, maxY = 0;
-            for (let i = 0; i < landmarks.length; i++) {
-                const p = landmarks[i];
-                if (p.x < minX) minX = p.x;
-                if (p.x > maxX) maxX = p.x;
-                if (p.y < minY) minY = p.y;
-                if (p.y > maxY) maxY = p.y;
-            }
-            const boxW = maxX - minX;
-            const boxH = maxY - minY;
-            const cx = (minX + maxX) / 2;
-            const cy = (minY + maxY) / 2;
-
-            const tamanoOk = boxW >= LIVENESS_CONFIG.minFaceWidthRatio && boxH >= LIVENESS_CONFIG.minFaceHeightRatio;
-            const centradoAhora = Math.abs(cx - 0.5) <= LIVENESS_CONFIG.maxCenterOffset &&
-                                  Math.abs(cy - 0.48) <= LIVENESS_CONFIG.maxCenterOffset;
-
-            // Orientación frontal aproximada usando nariz y pómulos externos
-            const nose = landmarks[1];
-            const leftCheek = landmarks[234];
-            const rightCheek = landmarks[454];
-            let mirandoFrente = false;
-            if (nose && leftCheek && rightCheek) {
-                const distLeft = Math.abs(nose.x - leftCheek.x);
-                const distRight = Math.abs(nose.x - rightCheek.x);
-                const ratio = Math.min(distLeft, distRight) / Math.max(distLeft, distRight || 0.0001);
-                mirandoFrente = ratio >= 0.52;
-            }
-
-            // Estabilidad por jitter entre cuadros
-            const pxCentro = { x: cx * width, y: cy * height };
-            let estableFrame = false;
-            if (estadoLiveness.ultimoCentro) {
-                const dx = pxCentro.x - estadoLiveness.ultimoCentro.x;
-                const dy = pxCentro.y - estadoLiveness.ultimoCentro.y;
-                const dist = Math.hypot(dx, dy);
-                estableFrame = dist <= LIVENESS_CONFIG.maxJitterPx;
-            }
-            estadoLiveness.ultimoCentro = pxCentro;
-
-            const now = performance.now();
-            if (tamanoOk && centradoAhora && mirandoFrente && estableFrame) {
-                if (!estadoLiveness.estableDesde) estadoLiveness.estableDesde = now;
-            } else {
-                estadoLiveness.estableDesde = null;
-            }
-            estadoLiveness.centradoEstable = Boolean(
-                estadoLiveness.estableDesde && (now - estadoLiveness.estableDesde >= LIVENESS_CONFIG.stableMsRequired)
+        const obtenerGPS = () => new Promise((res, rej) => {
+            if (!navigator.geolocation) return rej({ error: 'Geolocalización no soportada', bloqueante: true });
+            navigator.geolocation.getCurrentPosition(
+                p => res({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy }),
+                e => rej({ error: e.code === e.PERMISSION_DENIED ? '❌ Debes autorizar el GPS.' : '❌ Error al obtener ubicación.', bloqueante: true }),
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
             );
+        });
 
-            // Detección de parpadeo con blendshapes
-            let blinkL = 0, blinkR = 0;
-            if (blendshapes && blendshapes.length > 0 && blendshapes[0].categories) {
-                for (const c of blendshapes[0].categories) {
-                    if (c.categoryName === 'eyeBlinkLeft') blinkL = c.score;
-                    if (c.categoryName === 'eyeBlinkRight') blinkR = c.score;
-                }
-            }
-            const blinkScore = Math.max(blinkL, blinkR);
-            if (blinkScore >= LIVENESS_CONFIG.blinkClosedThreshold) {
-                estadoLiveness.ojoCerradoVisto = true;
-            } else if (estadoLiveness.ojoCerradoVisto && blinkScore <= LIVENESS_CONFIG.blinkOpenThreshold) {
-                estadoLiveness.parpadeoDetectado = true;
-            }
-
-            return {
-                minX, maxX, minY, maxY,
-                tamanoOk,
-                centradoAhora,
-                mirandoFrente,
-                blinkScore
+        function renderMapaEmpresa(lat, lng, radioMetros) {
+            const la = parseFloat(lat), lo = parseFloat(lng);
+            const baseLat = esCoordValida(la, lo) ? la : 10.4806;
+            const baseLng = esCoordValida(la, lo) ? lo : -66.9036;
+            const rNum = Number.isFinite(parseFloat(radioMetros)) && parseFloat(radioMetros) > 0 ? parseFloat(radioMetros) : 100;
+            if (mapaEmpresa) mapaEmpresa.remove();
+            mapaEmpresa = L.map('mapa-empresa').setView([baseLat, baseLng], 15);
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(mapaEmpresa);
+            marcadorEmpresa = L.marker([baseLat, baseLng], { draggable: true }).addTo(mapaEmpresa);
+            circuloEmpresa = L.circle([baseLat, baseLng], { radius: rNum }).addTo(mapaEmpresa);
+            const sync = pos => {
+                document.getElementById('empresa-latitud').value = pos.lat.toFixed(7);
+                document.getElementById('empresa-longitud').value = pos.lng.toFixed(7);
+                marcadorEmpresa.setLatLng(pos);
+                circuloEmpresa.setLatLng(pos);
             };
+            marcadorEmpresa.on('dragend', e => sync(e.target.getLatLng()));
+            mapaEmpresa.on('click', e => sync(e.latlng));
         }
 
-        function dibujarGuiaFacial(overlay, box, okTodo) {
-            const ctx = overlay.getContext('2d');
-            ctx.clearRect(0, 0, overlay.width, overlay.height);
-            if (!box) return;
-            const x = box.minX * overlay.width;
-            const y = box.minY * overlay.height;
-            const w = (box.maxX - box.minX) * overlay.width;
-            const h = (box.maxY - box.minY) * overlay.height;
-            ctx.strokeStyle = okTodo ? '#28a745' : '#ffc107';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x, y, w, h);
-        }
-
-        function detenerBucleFacial() {
-            if (rafId) {
-                cancelAnimationFrame(rafId);
-                rafId = null;
-            }
-            lastVideoTime = -1;
-        }
-
-        async function iniciarBucleFacial() {
-            detenerBucleFacial();
-            const video = document.getElementById('video');
-            const overlay = document.getElementById('overlay-facial');
-            const estadoEl = document.getElementById('liveness-estado');
-            const btnCap = document.getElementById('btn-capturar');
-
-            try {
-                estadoEl.innerText = '⏳ Cargando detector facial...';
-                const detector = await asegurarFaceLandmarker();
-
-                const loop = () => {
-                    if (!streamCamara || document.getElementById('modal-camara').style.display !== 'block') return;
-                    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-                        lastVideoTime = video.currentTime;
-                        if (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight) {
-                            overlay.width = video.videoWidth || 640;
-                            overlay.height = video.videoHeight || 480;
-                        }
-
-                        const res = detector.detectForVideo(video, performance.now());
-                        const faces = res.faceLandmarks || [];
-                        const unSolo = faces.length === 1;
-                        estadoLiveness.unSoloRostro = unSolo;
-
-                        if (faces.length === 0) {
-                            estadoLiveness.estableDesde = null;
-                            estadoLiveness.centradoEstable = false;
-                            dibujarGuiaFacial(overlay, null, false);
-                            setCheckUI('chk-rostro', false, '1 solo rostro', 'Sin rostro');
-                            setCheckUI('chk-tamano', false, 'Encuadre OK', 'Tamaño encuadre');
-                            setCheckUI('chk-centrado', false, 'Centrado y estable', 'Centrado y estable');
-                            estadoEl.innerText = '⚠️ Coloca tu rostro frente a la cámara.';
-                        } else if (faces.length > 1) {
-                            estadoLiveness.estableDesde = null;
-                            estadoLiveness.centradoEstable = false;
-                            dibujarGuiaFacial(overlay, null, false);
-                            setCheckUI('chk-rostro', false, '1 solo rostro', '2+ rostros');
-                            estadoEl.innerText = '❌ Se detectaron varias personas. Solo debe haber 1 rostro.';
-                        } else {
-                            const evalRes = evaluarLandmarksRostro(faces[0], res.faceBlendshapes, overlay.width, overlay.height);
-                            setCheckUI('chk-rostro', true, '1 solo rostro', '1 solo rostro');
-                            setCheckUI('chk-tamano', evalRes.tamanoOk, 'Encuadre OK', 'Acércate más');
-                            setCheckUI('chk-centrado', estadoLiveness.centradoEstable && evalRes.mirandoFrente, 'Centrado y estable', 'Mira al centro');
-                            setCheckUI('chk-parpadeo', estadoLiveness.parpadeoDetectado, 'Parpadeo OK', 'Parpadea');
-
-                            const listo = evalRes.tamanoOk && evalRes.centradoAhora && evalRes.mirandoFrente &&
-                                          estadoLiveness.centradoEstable && estadoLiveness.parpadeoDetectado;
-                            dibujarGuiaFacial(overlay, evalRes, listo);
-                            validacionFacialCompleta = listo;
-
-                            if (listo) {
-                                estadoEl.innerText = '✅ Validación completada. Ya puedes capturar.';
-                            } else if (!evalRes.tamanoOk) {
-                                estadoEl.innerText = '📏 Acércate un poco más a la cámara.';
-                            } else if (!evalRes.mirandoFrente || !evalRes.centradoAhora) {
-                                estadoEl.innerText = '🎯 Mira directo al centro de la cámara.';
-                            } else if (!estadoLiveness.centradoEstable) {
-                                estadoEl.innerText = '🛑 Mantén el rostro quieto un momento...';
-                            } else {
-                                estadoEl.innerText = '👁️ Parpadea una vez para confirmar que estás en vivo.';
-                            }
-                        }
-                        btnCap.disabled = !validacionFacialCompleta;
-                    }
-                    rafId = requestAnimationFrame(loop);
-                };
-                rafId = requestAnimationFrame(loop);
-            } catch (e) {
-                console.error('Error MediaPipe:', e);
-                validacionFacialCompleta = false;
-                btnCap.disabled = true;
-                estadoEl.innerText = '❌ No se pudo cargar la validación facial. Revisa tu conexión.';
-            }
-        }
-
-        // ==================== NAVEGACIÓN ADMIN ====================
-        window.navegarSeccion = function(idSeccion) {
-            document.querySelectorAll('.seccion-admin').forEach(s => s.classList.remove('activa'));
-            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('activa'));
-            const sec = document.getElementById(idSeccion);
-            if (sec) sec.classList.add('activa');
-            const tab = document.getElementById(idSeccion.replace('sec-', 'tab-'));
-            if (tab) tab.classList.add('activa');
-            if (idSeccion === 'sec-turnos') cargarTurnos();
-            if (idSeccion === 'sec-empresa' && mapaEmpresa) setTimeout(() => mapaEmpresa.invalidateSize(), 200);
-        };
-        function escHtml(str) {
-            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        }
-
-        window.togglePassword = function() {
-            const inputPass = document.getElementById('password');
-            const btnOjo = document.getElementById('btn-ojo');
-            if (inputPass.type === 'password') { inputPass.type = 'text'; btnOjo.innerText = '🙈'; }
-            else { inputPass.type = 'password'; btnOjo.innerText = '👁️'; }
-        };
-        async function llamarAppsScript(datos) {
-            const respuesta = await fetch(URL_APPS_SCRIPT, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify(datos),
-                redirect: 'follow'
+        const activarLiveness = () => {
+            if (detenerBucleFacial) detenerBucleFacial();
+            detenerBucleFacial = startLivenessLoop({
+                video: document.getElementById('video'),
+                overlay: document.getElementById('overlay-facial'),
+                isActive: () => Boolean(streamCamara && document.getElementById('modal-camara').style.display === 'block'),
+                onVerified: ok => { livenessOk = Boolean(ok); }
             });
-            return JSON.parse(await respuesta.text());
+        };
+
+        async function iniciarCamara() {
+            try {
+                streamCamara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                document.getElementById('video').srcObject = streamCamara;
+                livenessOk = false; fotoValidadaEnVivo = false; fotoBase64 = null;
+                document.getElementById('modal-camara').style.display = 'block';
+                document.getElementById('btn-capturar').style.display = 'block';
+                document.getElementById('btn-capturar').disabled = true;
+                document.getElementById('btns-confirmar').style.display = 'none';
+                document.getElementById('foto-preview').style.display = 'none';
+                document.querySelector('.camara-stage').style.display = 'block';
+                document.getElementById('liveness-panel').style.display = 'block';
+                activarLiveness();
+            } catch { throw { error: '❌ Debes autorizar la cámara.', bloqueante: true }; }
+        }
+
+        function detenerCamara() {
+            if (detenerBucleFacial) { detenerBucleFacial(); detenerBucleFacial = null; }
+            if (streamCamara) { streamCamara.getTracks().forEach(t => t.stop()); streamCamara = null; }
+        }
+
+        window.capturarFoto = () => {
+            if (!livenessOk) { document.getElementById('msg-camara').innerText = '⚠️ Completa la prueba de vida en vivo antes de capturar.'; return; }
+            fotoBase64 = captureCompressedPhoto({ video: document.getElementById('video'), canvas: document.getElementById('canvas'), previewImg: document.getElementById('foto-preview'), maxWidth: 640, quality: 0.7 });
+            fotoValidadaEnVivo = true;
+            if (detenerBucleFacial) { detenerBucleFacial(); detenerBucleFacial = null; }
+            document.querySelector('.camara-stage').style.display = 'none';
+            document.getElementById('liveness-panel').style.display = 'none';
+            document.getElementById('btn-capturar').style.display = 'none';
+            document.getElementById('btns-confirmar').style.display = 'flex';
+            document.getElementById('btn-confirmar-foto').disabled = false;
+        };
+        window.cancelarFoto = () => { detenerCamara(); resetLivenessChecklist(''); document.getElementById('modal-camara').style.display = 'none'; };
+        window.retomarFoto = () => {
+            livenessOk = false; fotoValidadaEnVivo = false; fotoBase64 = null;
+            document.getElementById('foto-preview').style.display = 'none';
+            document.querySelector('.camara-stage').style.display = 'block';
+            document.getElementById('liveness-panel').style.display = 'block';
+            document.getElementById('btn-capturar').style.display = 'block';
+            document.getElementById('btns-confirmar').style.display = 'none';
+            activarLiveness();
+        };
+        window.confirmarFoto = () => {
+            if (!livenessOk || !fotoValidadaEnVivo || !fotoBase64 || fotoBase64.length < 100) {
+                fotoBase64 = null;
+                document.getElementById('msg-camara').innerText = '❌ Foto bloqueada: debes completar la validación facial en vivo.';
+                return;
+            }
+            detenerCamara();
+            document.getElementById('modal-camara').style.display = 'none';
+            procesarRegistroConDatos();
+        };
+
+        window.iniciarRegistro = async tipo => {
+            tipoRegistroActual = tipo; fotoBase64 = null; fotoValidadaEnVivo = false; livenessOk = false; coordenadasGPS = null;
+            const msg = document.getElementById('msg-user');
+            msg.innerText = '📍 Obteniendo ubicación GPS...'; msg.style.color = 'blue';
+            try {
+                coordenadasGPS = await obtenerGPS();
+                if (!infoEmpresaGlobal) {
+                    const d = await llamarAppsScript({ accion: 'obtener_empresa' });
+                    if (d.exito && d.empresa) infoEmpresaGlobal = d.empresa;
+                }
+                const coordsEmp = getEmpresaCoords(infoEmpresaGlobal);
+                if (coordsEmp.valida) {
+                    const dist = distanciaMetros(coordenadasGPS.lat, coordenadasGPS.lng, coordsEmp.lat, coordsEmp.lng);
+                    if (dist > coordsEmp.radio) throw { error: `❌ No se puede guardar el registro por no estar en el lugar de trabajo (distancia: ${Math.round(dist)} m, radio: ${Math.round(coordsEmp.radio)} m).`, bloqueante: true };
+                }
+                if (tipo === 'entrada' || tipo === 'salida') { msg.innerText = '📷 Abriendo cámara...'; await iniciarCamara(); }
+                else await procesarRegistroConDatos();
+            } catch (err) {
+                msg.innerText = err.error; msg.style.color = 'red';
+                if (err.bloqueante) setTimeout(() => alert(err.error), 100);
+            }
+        };
+
+        async function procesarRegistroConDatos() {
+            const msg = document.getElementById('msg-user');
+            if ((tipoRegistroActual === 'entrada' || tipoRegistroActual === 'salida') && (!fotoValidadaEnVivo || !fotoBase64)) {
+                msg.innerText = '❌ Foto facial no validada en vivo.'; msg.style.color = 'red'; return;
+            }
+            msg.innerText = '⏳ Registrando...'; msg.style.color = 'blue';
+            try {
+                const data = await llamarAppsScript({ accion: 'registrar_asistencia', usuario: usuarioActual, nombre: nombreUsuarioActual, tipo: tipoRegistroActual, lat: coordenadasGPS.lat, lng: coordenadasGPS.lng, precision: coordenadasGPS.precision, foto: fotoBase64 || '' });
+                if (data.exito) { msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green'; cargarMiRegistro(); setTimeout(() => { msg.innerText = ''; }, 5000); }
+                else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
+            } catch { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
         }
 
         function fechaATimestamp(valor) {
@@ -821,223 +664,58 @@
             const f = new Date(s);
             return !isNaN(f.getTime()) ? new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime() : null;
         }
-        function formatearFechaCliente(valor) {
-            const ts = fechaATimestamp(valor);
-            if (ts === null) return '-';
-            const f = new Date(ts);
-            return String(f.getDate()).padStart(2, '0') + '/' + String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
-        }
-        function obtenerFechaHoyDisplay() {
-            const hoy = new Date();
-            return String(hoy.getDate()).padStart(2, '0') + '/' + String(hoy.getMonth() + 1).padStart(2, '0') + '/' + hoy.getFullYear();
-        }
-        function formatearHoraCliente(valor) {
-            if (!valor || valor === '' || valor === '-') return '-';
-            if (typeof valor === 'string' && valor.indexOf('drive.google.com') !== -1) return '<a href="' + valor + '" target="_blank" style="color: #007bff;">📷 Ver foto</a>';
-            if (/^\d{2}:\d{2}:\d{2}$/.test(valor)) return valor;
-            try {
-                const fecha = new Date(valor);
-                if (isNaN(fecha.getTime())) return valor;
-                return String(fecha.getHours()).padStart(2, '0') + ':' + String(fecha.getMinutes()).padStart(2, '0') + ':' + String(fecha.getSeconds()).padStart(2, '0');
-            } catch (e) { return valor; }
-        }
+        const formatearFechaCliente = v => { const ts = fechaATimestamp(v); if (ts === null) return '-'; const f = new Date(ts); return `${String(f.getDate()).padStart(2,'0')}/${String(f.getMonth()+1).padStart(2,'0')}/${f.getFullYear()}`; };
+        const obtenerFechaHoyDisplay = () => { const h = new Date(); return `${String(h.getDate()).padStart(2,'0')}/${String(h.getMonth()+1).padStart(2,'0')}/${h.getFullYear()}`; };
+        const formatearHoraCliente = v => {
+            if (!v || v === '' || v === '-') return '-';
+            if (typeof v === 'string' && v.includes('drive.google.com')) return `<a href="${v}" target="_blank" style="color:#007bff;">📷 Ver foto</a>`;
+            if (/^\d{2}:\d{2}:\d{2}$/.test(v)) return v;
+            const f = new Date(v);
+            return isNaN(f.getTime()) ? v : `${String(f.getHours()).padStart(2,'0')}:${String(f.getMinutes()).padStart(2,'0')}:${String(f.getSeconds()).padStart(2,'0')}`;
+        };
+
+        window.navegarSeccion = id => {
+            document.querySelectorAll('.seccion-admin').forEach(s => s.classList.remove('activa'));
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('activa'));
+            document.getElementById(id)?.classList.add('activa');
+            document.getElementById(id.replace('sec-', 'tab-'))?.classList.add('activa');
+            if (id === 'sec-turnos') cargarTurnos();
+            if (id === 'sec-empresa' && mapaEmpresa) setTimeout(() => mapaEmpresa.invalidateSize(), 200);
+        };
+        window.togglePassword = () => { const i = document.getElementById('password'), b = document.getElementById('btn-ojo'); const p = i.type === 'password'; i.type = p ? 'text' : 'password'; b.innerText = p ? '🙈' : '👁️'; };
 
         async function cargarInfoEmpresaLogin() {
             try {
-                const data = await llamarAppsScript({ accion: 'obtener_empresa' });
-                if (data.exito && data.empresa) {
-                    infoEmpresaGlobal = data.empresa;
-                    if (data.empresa.nombre) document.getElementById('login-titulo').innerText = '🏢 ' + data.empresa.nombre;
-                    if (data.empresa.slogan) document.getElementById('login-slogan').innerText = '"' + data.empresa.slogan + '"';
-                    if (data.empresa.direccion) document.getElementById('login-direccion').innerText = data.empresa.direccion;
+                const d = await llamarAppsScript({ accion: 'obtener_empresa' });
+                if (d.exito && d.empresa) {
+                    infoEmpresaGlobal = d.empresa;
+                    if (d.empresa.nombre) document.getElementById('login-titulo').innerText = '🏢 ' + d.empresa.nombre;
+                    if (d.empresa.slogan) document.getElementById('login-slogan').innerText = `"${d.empresa.slogan}"`;
+                    if (d.empresa.direccion) document.getElementById('login-direccion').innerText = d.empresa.direccion;
                 }
-            } catch (error) { console.error('Error al cargar info empresa:', error); }
+            } catch (e) { console.error(e); }
         }
         function mostrarInfoEmpresaEnPanel() {
-            if (infoEmpresaGlobal && infoEmpresaGlobal.slogan) {
-                const sloganDiv = document.getElementById('user-slogan');
-                if (sloganDiv) sloganDiv.innerText = '"' + infoEmpresaGlobal.slogan + '"';
-            }
-            mostrarBloqueInstalacionOSlogan();
-        }
-        function mostrarBloqueInstalacionOSlogan() {
-            const contenedor = document.getElementById('bloque-instalacion-o-slogan');
-            if (!contenedor) return;
+            if (infoEmpresaGlobal?.slogan) document.getElementById('user-slogan').innerText = `"${infoEmpresaGlobal.slogan}"`;
+            const cont = document.getElementById('bloque-instalacion-o-slogan');
+            if (!cont) return;
             const esPWA = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-            if (esPWA) {
-                const nombreEmpresa = infoEmpresaGlobal ? infoEmpresaGlobal.nombre : 'Mi Empresa';
-                const direccion = (infoEmpresaGlobal && infoEmpresaGlobal.direccion) ? infoEmpresaGlobal.direccion : '';
-                const htmlDireccion = direccion ? '<div style="font-size: 13px; margin-top: 6px; opacity: 0.9;">📍 ' + direccion + '</div>' : '';
-                contenedor.innerHTML = '<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 10px; text-align: center;"><div style="font-size: 28px; margin-bottom: 6px;">🏢</div><div style="font-size: 18px; font-weight: 700;">' + nombreEmpresa + '</div>' + htmlDireccion + '</div>';
-            } else {
-                contenedor.innerHTML = '<button class="btn-install" onclick="instalarApp()" style="background-color: #6f42c1; margin-bottom: 0; display: block; width: 100%;">📱 Instalar Aplicación en este dispositivo</button>';
-            }
+            cont.innerHTML = esPWA
+                ? `<div style="background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:20px;border-radius:10px;text-align:center;"><div style="font-size:28px;margin-bottom:6px;">🏢</div><div style="font-size:18px;font-weight:700;">${escHtml(infoEmpresaGlobal?.nombre || 'Mi Empresa')}</div>${infoEmpresaGlobal?.direccion ? `<div style="font-size:13px;margin-top:6px;opacity:.9;">📍 ${escHtml(infoEmpresaGlobal.direccion)}</div>` : ''}</div>`
+                : `<button class="btn-install" onclick="instalarApp()" style="background-color:#6f42c1;margin-bottom:0;display:block;width:100%;">📱 Instalar Aplicación en este dispositivo</button>`;
         }
-
         window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
-        window.instalarApp = async function() {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                const choiceResult = await deferredPrompt.userChoice;
-                if (choiceResult.outcome === 'accepted') {
-                    deferredPrompt = null;
-                    const btn = document.getElementById('bloque-instalacion-o-slogan');
-                    if (btn) btn.innerHTML = '';
-                }
-            } else {
-                alert('Instala la app desde el menú de tu navegador.');
-            }
+        window.instalarApp = async () => {
+            if (!deferredPrompt) return alert('Instala la app desde el menú de tu navegador.');
+            deferredPrompt.prompt();
+            if ((await deferredPrompt.userChoice).outcome === 'accepted') { deferredPrompt = null; document.getElementById('bloque-instalacion-o-slogan').innerHTML = ''; }
         };
 
-        function obtenerGPS() {
-            return new Promise((resolve, reject) => {
-                if (!navigator.geolocation) { reject({ error: 'Geolocalización no soportada', bloqueante: true }); return; }
-                navigator.geolocation.getCurrentPosition(
-                    pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, precision: pos.coords.accuracy }),
-                    err => reject({ error: err.code === err.PERMISSION_DENIED ? '❌ Debes autorizar el GPS.' : '❌ Error al obtener ubicación.', bloqueante: true }),
-                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-                );
-            });
-        }
-        function calcularDistanciaMetros(lat1, lon1, lat2, lon2) {
-            const R = 6371000, toRad = d => d * Math.PI / 180;
-            const dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
-            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
+        const esDispositivoMovil = () => (navigator.userAgentData?.mobile) || /android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(navigator.userAgent || '') || (/macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1) || (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.screen.width, window.innerWidth) <= 900);
 
-        async function iniciarCamara() {
-            try {
-                streamCamara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-                const video = document.getElementById('video');
-                video.srcObject = streamCamara;
-                document.getElementById('modal-camara').style.display = 'block';
-                document.getElementById('btn-capturar').style.display = 'block';
-                document.getElementById('btns-confirmar').style.display = 'none';
-                document.getElementById('foto-preview').style.display = 'none';
-                document.querySelector('.camara-stage').style.display = 'block';
-                document.getElementById('liveness-panel').style.display = 'block';
-                resetearEstadoLiveness('⏳ Iniciando validación facial...');
-                await iniciarBucleFacial();
-            } catch (error) {
-                throw { error: '❌ Debes autorizar la cámara.', bloqueante: true };
-            }
-        }
-        window.capturarFoto = function() {
-            const msgCam = document.getElementById('msg-camara');
-            if (!validacionFacialCompleta) {
-                msgCam.innerText = '❌ Completa la validación facial en vivo (1 rostro, encuadre, centrado y parpadeo).';
-                return;
-            }
-            const video = document.getElementById('video');
-            const canvas = document.getElementById('canvas');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-            fotoBase64 = canvas.toDataURL('image/jpeg', 0.7);
-            fotoValidadaEnVivo = true;
-            detenerBucleFacial();
-
-            document.getElementById('foto-preview').src = fotoBase64;
-            document.getElementById('foto-preview').style.display = 'block';
-            document.querySelector('.camara-stage').style.display = 'none';
-            document.getElementById('liveness-panel').style.display = 'none';
-            document.getElementById('btn-capturar').style.display = 'none';
-            document.getElementById('btns-confirmar').style.display = 'flex';
-            document.getElementById('btn-confirmar-foto').disabled = false;
-        };
-        window.cancelarFoto = function() {
-            detenerCamara();
-            resetearEstadoLiveness('');
-            document.getElementById('modal-camara').style.display = 'none';
-        };
-        window.retomarFoto = async function() {
-            document.getElementById('foto-preview').style.display = 'none';
-            document.querySelector('.camara-stage').style.display = 'block';
-            document.getElementById('liveness-panel').style.display = 'block';
-            document.getElementById('btn-capturar').style.display = 'block';
-            document.getElementById('btns-confirmar').style.display = 'none';
-            resetearEstadoLiveness('⏳ Revalidando rostro en vivo...');
-            await iniciarBucleFacial();
-        };
-        window.confirmarFoto = function() {
-            if (!validacionFacialCompleta || !fotoValidadaEnVivo || !fotoBase64 || fotoBase64.length < 100) {
-                fotoBase64 = null;
-                document.getElementById('msg-camara').innerText = '❌ Foto bloqueada: debes completar la validación facial en vivo.';
-                return;
-            }
-            detenerCamara();
-            document.getElementById('modal-camara').style.display = 'none';
-            procesarRegistroConDatos();
-        };
-        function detenerCamara() {
-            detenerBucleFacial();
-            if (streamCamara) { streamCamara.getTracks().forEach(t => t.stop()); streamCamara = null; }
-        }
-
-        window.iniciarRegistro = async function(tipo) {
-            tipoRegistroActual = tipo; fotoBase64 = null; fotoValidadaEnVivo = false; validacionFacialCompleta = false; coordenadasGPS = null;
-            const msg = document.getElementById('msg-user');
-            msg.innerText = '📍 Obteniendo ubicación GPS...'; msg.style.color = 'blue';
-            try {
-                coordenadasGPS = await obtenerGPS();
-                if (tipo === 'entrada' || tipo === 'salida') {
-                    if (!infoEmpresaGlobal || !infoEmpresaGlobal.latitud || !infoEmpresaGlobal.longitud) {
-                        const dataEmp = await llamarAppsScript({ accion: 'obtener_empresa' });
-                        if (dataEmp.exito && dataEmp.empresa) infoEmpresaGlobal = dataEmp.empresa;
-                    }
-                    const latEmp = infoEmpresaGlobal ? parseFloat(infoEmpresaGlobal.latitud) : NaN;
-                    const lngEmp = infoEmpresaGlobal ? parseFloat(infoEmpresaGlobal.longitud) : NaN;
-                    if (!isNaN(latEmp) && !isNaN(lngEmp)) {
-                        const distancia = calcularDistanciaMetros(coordenadasGPS.lat, coordenadasGPS.lng, latEmp, lngEmp);
-                        if (distancia > 100) {
-                            throw { error: '❌ No se puede guardar el registro por no estar en el lugar de trabajo (distancia: ' + Math.round(distancia) + ' m, máximo permitido: 100 m).', bloqueante: true };
-                        }
-                    }
-                    msg.innerText = '📷 Abriendo cámara...';
-                    await iniciarCamara();
-                } else {
-                    await procesarRegistroConDatos();
-                }
-            } catch (error) {
-                msg.innerText = error.error; msg.style.color = 'red';
-                if (error.bloqueante) setTimeout(() => alert(error.error), 100);
-            }
-        };
-        async function procesarRegistroConDatos() {
-            const msg = document.getElementById('msg-user');
-            if ((tipoRegistroActual === 'entrada' || tipoRegistroActual === 'salida') && (!fotoValidadaEnVivo || !fotoBase64)) {
-                msg.innerText = '❌ Foto facial no validada en vivo.'; msg.style.color = 'red';
-                return;
-            }
-            msg.innerText = '⏳ Registrando...'; msg.style.color = 'blue';
-            try {
-                const data = await llamarAppsScript({
-                    accion: 'registrar_asistencia', usuario: usuarioActual, nombre: nombreUsuarioActual,
-                    tipo: tipoRegistroActual, lat: coordenadasGPS.lat, lng: coordenadasGPS.lng,
-                    precision: coordenadasGPS.precision, foto: fotoBase64 || ''
-                });
-                if (data.exito) {
-                    msg.innerText = '✅ ' + data.mensaje; msg.style.color = 'green';
-                    cargarMiRegistro();
-                    setTimeout(() => { msg.innerText = ''; }, 5000);
-                } else { msg.innerText = '❌ ' + data.mensaje; msg.style.color = 'red'; }
-            } catch (error) { msg.innerText = '❌ Error de conexión'; msg.style.color = 'red'; }
-        }
-
-        function esDispositivoMovil() {
-            if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean' && navigator.userAgentData.mobile) return true;
-            const ua = navigator.userAgent || navigator.vendor || window.opera || '';
-            if (/android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(ua)) return true;
-            if (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return true;
-            return (('ontouchstart' in window || navigator.maxTouchPoints > 0) && Math.min(window.screen.width, window.innerWidth) <= 900);
-        }
-
-        window.iniciarSesion = async function() {
-            const user = document.getElementById('usuario').value.trim();
-            const pass = document.getElementById('password').value.trim();
-            const btn = document.getElementById('btn-login');
-            const msg = document.getElementById('msg-login');
+        window.iniciarSesion = async () => {
+            const user = document.getElementById('usuario').value.trim(), pass = document.getElementById('password').value.trim();
+            const btn = document.getElementById('btn-login'), msg = document.getElementById('msg-login');
             if (!user || !pass) { msg.innerText = 'Completa todos los campos'; return; }
             if (!/^[VvEe]?-?\d{6,9}$/.test(user)) { msg.innerText = 'Ingresa un número de cédula válido (ej: V-12345678)'; return; }
             btn.innerText = 'Conectando...'; btn.disabled = true; msg.innerText = '';
@@ -1048,400 +726,193 @@
                     document.getElementById('pantalla-login').classList.remove('activa');
                     document.getElementById('main-container').classList.remove('login-container');
                     const rol = String(data.rol).toLowerCase().trim();
-                    const esAdmin = (rol === 'admin' || rol === 'administrador');
-                    if (esAdmin && !esDispositivoMovil()) {
+                    if ((rol === 'admin' || rol === 'administrador') && !esDispositivoMovil()) {
                         document.getElementById('nombre-admin').innerText = data.nombre || user;
                         document.getElementById('pantalla-admin').classList.add('activa');
                         cargarTurnosEnSelects();
-                        setTimeout(() => { if (mapaEmpresa) mapaEmpresa.invalidateSize(); }, 300);
+                        setTimeout(() => mapaEmpresa?.invalidateSize(), 300);
                     } else {
                         document.getElementById('nombre-user').innerText = data.nombre || user;
                         document.getElementById('pantalla-usuario').classList.add('activa');
-                        mostrarInfoEmpresaEnPanel();
-                        cargarMiRegistro();
+                        mostrarInfoEmpresaEnPanel(); cargarMiRegistro();
                     }
-                } else { msg.innerText = data.mensaje || 'Error de Acceso'; }
-            } catch (error) { msg.innerText = 'Error de conexión con el servidor'; }
+                } else msg.innerText = data.mensaje || 'Error de Acceso';
+            } catch { msg.innerText = 'Error de conexión con el servidor'; }
             finally { btn.innerText = 'Ingresar'; btn.disabled = false; }
         };
 
-        // Resto de funciones de usuario, admin, empleados, turnos, empresa y reportes
         window.mostrarModalCambiarPass = () => { document.getElementById('modal-cambiar-pass').style.display = 'block'; };
         window.cerrarModalCambiarPass = () => { document.getElementById('modal-cambiar-pass').style.display = 'none'; };
         window.cambiarContrasena = async () => {
             const pa = document.getElementById('pass-actual').value.trim(), pn = document.getElementById('pass-nueva').value.trim(), pc = document.getElementById('pass-confirmar').value.trim();
-            const msg = document.getElementById('msg-cambiar-pass');
-            if (!pa || !pn || !pc || pn.length < 6 || pn !== pc) { msg.innerText = '❌ Verifica los campos (mín. 6 caracteres)'; return; }
-            const data = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
-            if (data.exito) { cerrarModalCambiarPass(); alert('✅ Contraseña actualizada.'); cerrarSesion(); } else { msg.innerText = '❌ ' + data.mensaje; }
+            if (!pa || !pn || !pc || pn.length < 6 || pn !== pc) { document.getElementById('msg-cambiar-pass').innerText = '❌ Verifica los campos (mín. 6 caracteres)'; return; }
+            const d = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
+            if (d.exito) { cerrarModalCambiarPass(); alert('✅ Contraseña actualizada.'); cerrarSesion(); } else document.getElementById('msg-cambiar-pass').innerText = '❌ ' + d.mensaje;
         };
         window.mostrarModalCambiarPassAdmin = () => { document.getElementById('modal-cambiar-pass-admin').style.display = 'block'; };
         window.cerrarModalCambiarPassAdmin = () => { document.getElementById('modal-cambiar-pass-admin').style.display = 'none'; };
         window.validarFortalezaPass = () => {
-            const pass = document.getElementById('admin-pass-nueva').value, confirmar = document.getElementById('admin-pass-confirmar').value;
-            const checks = [
-                ['req-longitud', pass.length >= 8, 'Mínimo 8 caracteres'],
-                ['req-mayus', /[A-Z]/.test(pass), 'Al menos una MAYÚSCULA'],
-                ['req-minus', /[a-z]/.test(pass), 'Al menos una minúscula'],
-                ['req-numero', /[0-9]/.test(pass), 'Al menos un número'],
-                ['req-especial', /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pass), 'Al menos un carácter especial']
-            ];
-            let okCount = 0;
-            checks.forEach(([id, ok, txt]) => {
-                const el = document.getElementById(id);
-                el.className = ok ? 'cumplido' : 'no-cumplido';
-                el.innerText = (ok ? '✅ ' : '❌ ') + txt;
-                if (ok) okCount++;
-            });
-            document.getElementById('barra-fortaleza-fill').style.width = (okCount * 20) + '%';
-            document.getElementById('btn-guardar-admin').disabled = !(okCount === 5 && pass === confirmar);
+            const pass = document.getElementById('admin-pass-nueva').value, conf = document.getElementById('admin-pass-confirmar').value;
+            const checks = [['req-longitud', pass.length >= 8, 'Mínimo 8 caracteres'], ['req-mayus', /[A-Z]/.test(pass), 'Al menos una MAYÚSCULA'], ['req-minus', /[a-z]/.test(pass), 'Al menos una minúscula'], ['req-numero', /[0-9]/.test(pass), 'Al menos un número'], ['req-especial', /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(pass), 'Al menos un carácter especial']];
+            let ok = 0;
+            checks.forEach(([id, c, t]) => { const el = document.getElementById(id); el.className = c ? 'cumplido' : 'no-cumplido'; el.innerText = (c ? '✅ ' : '❌ ') + t; if (c) ok++; });
+            document.getElementById('barra-fortaleza-fill').style.width = (ok * 20) + '%';
+            document.getElementById('btn-guardar-admin').disabled = !(ok === 5 && pass === conf);
         };
         window.cambiarContrasenaAdmin = async () => {
-            const pa = document.getElementById('admin-pass-actual').value.trim(), pn = document.getElementById('admin-pass-nueva').value.trim();
-            const data = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: pa, passwordNueva: pn });
-            if (data.exito) { cerrarModalCambiarPassAdmin(); alert('✅ Contraseña actualizada.'); cerrarSesion(); }
-            else { document.getElementById('msg-cambiar-pass-admin').innerText = '❌ ' + data.mensaje; }
+            const d = await llamarAppsScript({ accion: 'cambiar_password', usuario: usuarioActual, passwordActual: document.getElementById('admin-pass-actual').value.trim(), passwordNueva: document.getElementById('admin-pass-nueva').value.trim() });
+            if (d.exito) { cerrarModalCambiarPassAdmin(); alert('✅ Contraseña actualizada.'); cerrarSesion(); } else document.getElementById('msg-cambiar-pass-admin').innerText = '❌ ' + d.mensaje;
         };
         window.crearEmpleado = async () => {
-            const fechaIngRaw = document.getElementById('emp-fechaIngreso').value;
-            const payload = {
-                accion: 'crear_empleado',
-                usuario: document.getElementById('emp-usuario').value.trim(),
-                password: document.getElementById('emp-password').value.trim(),
-                nombre: document.getElementById('emp-nombre').value.trim(),
-                cedula: document.getElementById('emp-cedula').value.trim(),
-                area: document.getElementById('emp-area').value.trim(),
-                cargo: document.getElementById('emp-cargo').value.trim(),
-                perfil: document.getElementById('emp-perfil').value,
-                celular: document.getElementById('emp-celular').value.trim(),
-                correo: document.getElementById('emp-correo').value.trim(),
-                fechaIngreso: fechaIngRaw ? formatearFechaCliente(fechaIngRaw) : '',
-                turnoId: document.getElementById('emp-turnoId').value
-            };
-            const res = await llamarAppsScript(payload);
+            const fi = document.getElementById('emp-fechaIngreso').value;
+            const res = await llamarAppsScript({ accion: 'crear_empleado', usuario: document.getElementById('emp-usuario').value.trim(), password: document.getElementById('emp-password').value.trim(), nombre: document.getElementById('emp-nombre').value.trim(), cedula: document.getElementById('emp-cedula').value.trim(), area: document.getElementById('emp-area').value.trim(), cargo: document.getElementById('emp-cargo').value.trim(), perfil: document.getElementById('emp-perfil').value, celular: document.getElementById('emp-celular').value.trim(), correo: document.getElementById('emp-correo').value.trim(), fechaIngreso: fi ? formatearFechaCliente(fi) : '', turnoId: document.getElementById('emp-turnoId').value });
             document.getElementById('msg-crear').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
         };
         window.cargarEmpleados = async () => {
-            if (turnosGlobal.length === 0) await cargarTurnosEnSelects();
-            const data = await llamarAppsScript({ accion: 'listar_empleados' });
+            if (!turnosGlobal.length) await cargarTurnosEnSelects();
+            const d = await llamarAppsScript({ accion: 'listar_empleados' });
             const cont = document.getElementById('tabla-empleados');
-            if (!data.exito || !data.empleados?.length) { cont.innerHTML = '<p class="loading">No hay empleados</p>'; return; }
-            empleadosGlobal = data.empleados;
-            const mapaTurnos = Object.fromEntries(turnosGlobal.map(t => [t.id, t.nombre]));
-            let html = '<div class="tabla-scroll"><table><thead><tr><th>Usuario</th><th>Cédula</th><th>Nombre</th><th>Área / Cargo</th><th>Turno</th><th>Perfil</th><th>Acciones</th></tr></thead><tbody>';
-            data.empleados.forEach(emp => {
-                html += `<tr><td>${escHtml(emp.usuario)}</td><td>${escHtml(emp.cedula || '-')}</td><td>${escHtml(emp.nombre)}</td><td>${escHtml(emp.area)} / ${escHtml(emp.cargo)}</td><td>${escHtml(mapaTurnos[emp.turnoId] || 'Sin turno')}</td><td><strong>${escHtml(emp.perfil)}</strong></td><td><button class="btn-small btn-warning" onclick="abrirModalEditar('${escHtml(emp.usuario)}')">✏️</button><button class="btn-small btn-danger" onclick="eliminarEmpleado('${escHtml(emp.usuario)}')">🗑️</button></td></tr>`;
-            });
-            cont.innerHTML = html + '</tbody></table></div>';
+            if (!d.exito || !d.empleados?.length) { cont.innerHTML = '<p class="loading">No hay empleados</p>'; return; }
+            empleadosGlobal = d.empleados;
+            const mapaT = Object.fromEntries(turnosGlobal.map(t => [t.id, t.nombre]));
+            cont.innerHTML = '<div class="tabla-scroll"><table><thead><tr><th>Usuario</th><th>Cédula</th><th>Nombre</th><th>Área / Cargo</th><th>Turno</th><th>Perfil</th><th>Acciones</th></tr></thead><tbody>' +
+                d.empleados.map(e => `<tr><td>${escHtml(e.usuario)}</td><td>${escHtml(e.cedula || '-')}</td><td>${escHtml(e.nombre)}</td><td>${escHtml(e.area)} / ${escHtml(e.cargo)}</td><td>${escHtml(mapaT[e.turnoId] || 'Sin turno')}</td><td><strong>${escHtml(e.perfil)}</strong></td><td><button class="btn-small btn-warning" onclick="abrirModalEditar('${escHtml(e.usuario)}')">✏️</button><button class="btn-small btn-danger" onclick="eliminarEmpleado('${escHtml(e.usuario)}')">🗑️</button></td></tr>`).join('') + '</tbody></table></div>';
         };
-        window.eliminarEmpleado = async usuario => {
-            if (!confirm('¿Eliminar usuario "' + usuario + '"?')) return;
-            const res = await llamarAppsScript({ accion: 'eliminar_empleado', usuario });
-            alert((res.exito ? '✅ ' : '❌ ') + res.mensaje);
-            if (res.exito) cargarEmpleados();
-        };
-        window.abrirModalEditar = usuario => {
-            const emp = empleadosGlobal.find(e => e.usuario === usuario);
-            if (!emp) return;
-            empleadoEditando = emp.usuario;
-            document.getElementById('editar-nombre-display').innerText = emp.nombre;
-            document.getElementById('editar-usuario-display').innerText = emp.usuario;
-            document.getElementById('editar-cedula-display').innerText = emp.cedula ? 'Cédula: ' + emp.cedula : '';
-            document.getElementById('editar-area').value = emp.area || '';
-            document.getElementById('editar-cargo').value = emp.cargo || '';
-            document.getElementById('editar-perfil').value = emp.perfil === 'admin' ? 'admin' : 'usuario';
-            document.getElementById('editar-celular').value = emp.celular || '';
-            document.getElementById('editar-correo').value = emp.correo || '';
-            document.getElementById('editar-turnoId').value = emp.turnoId || '';
-            document.getElementById('modal-editar-empleado').style.display = 'block';
+        window.eliminarEmpleado = async u => { if (confirm(`¿Eliminar usuario "${u}"?`)) { const r = await llamarAppsScript({ accion: 'eliminar_empleado', usuario: u }); alert((r.exito ? '✅ ' : '❌ ') + r.mensaje); if (r.exito) cargarEmpleados(); } };
+        window.abrirModalEditar = u => {
+            const e = empleadosGlobal.find(x => x.usuario === u); if (!e) return; empleadoEditando = e.usuario;
+            document.getElementById('editar-nombre-display').innerText = e.nombre; document.getElementById('editar-usuario-display').innerText = e.usuario;
+            document.getElementById('editar-cedula-display').innerText = e.cedula ? 'Cédula: ' + e.cedula : '';
+            document.getElementById('editar-area').value = e.area || ''; document.getElementById('editar-cargo').value = e.cargo || '';
+            document.getElementById('editar-perfil').value = e.perfil === 'admin' ? 'admin' : 'usuario';
+            document.getElementById('editar-celular').value = e.celular || ''; document.getElementById('editar-correo').value = e.correo || '';
+            document.getElementById('editar-turnoId').value = e.turnoId || ''; document.getElementById('modal-editar-empleado').style.display = 'block';
         };
         window.cerrarModalEditar = () => { document.getElementById('modal-editar-empleado').style.display = 'none'; empleadoEditando = null; };
         window.guardarEdicionEmpleado = async () => {
-            const res = await llamarAppsScript({
-                accion: 'editar_empleado', usuario: empleadoEditando,
-                area: document.getElementById('editar-area').value.trim(),
-                cargo: document.getElementById('editar-cargo').value.trim(),
-                perfil: document.getElementById('editar-perfil').value,
-                celular: document.getElementById('editar-celular').value.trim(),
-                correo: document.getElementById('editar-correo').value.trim(),
-                turnoId: document.getElementById('editar-turnoId').value
-            });
-            if (res.exito) { cerrarModalEditar(); cargarEmpleados(); } else { document.getElementById('msg-editar').innerText = '❌ ' + res.mensaje; }
+            const r = await llamarAppsScript({ accion: 'editar_empleado', usuario: empleadoEditando, area: document.getElementById('editar-area').value.trim(), cargo: document.getElementById('editar-cargo').value.trim(), perfil: document.getElementById('editar-perfil').value, celular: document.getElementById('editar-celular').value.trim(), correo: document.getElementById('editar-correo').value.trim(), turnoId: document.getElementById('editar-turnoId').value });
+            if (r.exito) { cerrarModalEditar(); cargarEmpleados(); } else document.getElementById('msg-editar').innerText = '❌ ' + r.mensaje;
         };
         window.abrirModalReportePersonal = () => { document.getElementById('modal-reporte-personal').style.display = 'block'; };
         window.cerrarModalReportePersonal = () => { document.getElementById('modal-reporte-personal').style.display = 'none'; };
         window.generarReportePersonal = async () => {
             const ini = document.getElementById('rep-fecha-inicio').value, fin = document.getElementById('rep-fecha-fin').value;
             if (!ini || !fin) return;
-            const res = await llamarAppsScript({ accion: 'reporte_asistencia_personal', fechaInicio: formatearFechaCliente(ini), fechaFin: formatearFechaCliente(fin) });
-            if (res.exito) { reportePersonalActual = res; cerrarModalReportePersonal(); renderizarReportePersonal(); }
+            const r = await llamarAppsScript({ accion: 'reporte_asistencia_personal', fechaInicio: formatearFechaCliente(ini), fechaFin: formatearFechaCliente(fin) });
+            if (r.exito) { reportePersonalActual = r; cerrarModalReportePersonal(); renderizarReportePersonal(); }
         };
         function renderizarReportePersonal() {
-            const sec = document.getElementById('sec-reporte-personal');
-            sec.style.display = 'block';
-            const r = reportePersonalActual;
+            const r = reportePersonalActual; document.getElementById('sec-reporte-personal').style.display = 'block';
             document.getElementById('resumen-reporte-personal').innerHTML = `<strong>Rango:</strong> ${escHtml(r.fechaInicio)} al ${escHtml(r.fechaFin)} | <strong>Empleados:</strong> ${r.reporte.length}`;
-            let html = '<table><thead><tr><th>Empleado</th><th>Turno</th><th>Días</th><th>Horas</th><th>Extras</th></tr></thead><tbody>';
-            r.reporte.forEach(item => { html += `<tr><td>${escHtml(item.nombre)}</td><td>${escHtml(item.turnoNombre)}</td><td>${item.diasTrabajados}</td><td>${Number(item.horasTrabajadas || 0).toFixed(2)} h</td><td>${Number(item.horasExtras || 0).toFixed(2)} h</td></tr>`; });
-            document.getElementById('tabla-reporte-personal').innerHTML = html + '</tbody></table>';
+            document.getElementById('tabla-reporte-personal').innerHTML = '<table><thead><tr><th>Empleado</th><th>Turno</th><th>Días</th><th>Horas</th><th>Extras</th></tr></thead><tbody>' +
+                r.reporte.map(i => `<tr><td>${escHtml(i.nombre)}</td><td>${escHtml(i.turnoNombre)}</td><td>${i.diasTrabajados}</td><td>${Number(i.horasTrabajadas || 0).toFixed(2)} h</td><td>${Number(i.horasExtras || 0).toFixed(2)} h</td></tr>`).join('') + '</tbody></table>';
         }
         window.exportarReportePersonalCSV = () => {
             if (!reportePersonalActual) return;
-            const filas = [['Usuario', 'Nombre', 'Dias', 'Horas', 'Extras']].concat(reportePersonalActual.reporte.map(i => [i.usuario, i.nombre, i.diasTrabajados, i.horasTrabajadas, i.horasExtras]));
-            const csv = filas.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-            a.download = 'Listado_Asistencia.csv';
-            a.click();
+            const csv = [['Usuario', 'Nombre', 'Dias', 'Horas', 'Extras']].concat(reportePersonalActual.reporte.map(i => [i.usuario, i.nombre, i.diasTrabajados, i.horasTrabajadas, i.horasExtras])).map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = 'Listado_Asistencia.csv'; a.click();
         };
-        window.imprimirReportePersonal = () => {
-            const win = window.open('', '_blank', 'width=900,height=700');
-            if (win) { win.document.write(document.getElementById('tabla-reporte-personal').innerHTML); win.print(); }
-        };
+        window.imprimirReportePersonal = () => { const w = window.open('', '_blank', 'width=900,height=700'); if (w) { w.document.write(document.getElementById('tabla-reporte-personal').innerHTML); w.print(); } };
+
         window.cargarAsistencias = async recargar => {
             if (!todosLosRegistros.length || recargar) {
-                const data = await llamarAppsScript({ accion: 'listar_asistencias' });
-                todosLosRegistros = data.registros || [];
+                const d = await llamarAppsScript({ accion: 'listar_asistencias' });
+                todosLosRegistros = d.registros || [];
                 const sel = document.getElementById('filtro-trabajador');
                 sel.innerHTML = '<option value="todos">Todos los trabajadores</option>';
                 [...new Set(todosLosRegistros.map(r => r.usuario))].forEach(u => sel.add(new Option(u, u)));
             }
             aplicarFiltros();
         };
-        window.aplicarFiltros = () => {
-            const trab = document.getElementById('filtro-trabajador').value;
-            const tsD = fechaATimestamp(document.getElementById('filtro-desde').value);
-            const tsH = fechaATimestamp(document.getElementById('filtro-hasta').value);
-            const regs = todosLosRegistros.filter(r => {
+        function obtenerRegistrosAsistenciasFiltrados() {
+            const trab = document.getElementById('filtro-trabajador').value, tsD = fechaATimestamp(document.getElementById('filtro-desde').value), tsH = fechaATimestamp(document.getElementById('filtro-hasta').value);
+            return (todosLosRegistros || []).filter(r => {
                 if (trab !== 'todos' && r.usuario !== trab) return false;
                 const ts = fechaATimestamp(r.fechaEntrada);
-                if ((tsD !== null || tsH !== null) && (ts === null || (tsD !== null && ts < tsD) || (tsH !== null && ts > tsH))) return false;
-                return true;
-            });
-            let html = '<table><thead><tr><th>Fecha</th><th>Usuario</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th>T.Prod</th></tr></thead><tbody>';
-            regs.forEach(reg => {
-                html += `<tr><td>${formatearFechaCliente(reg.fechaEntrada)}</td><td>${escHtml(reg.usuario)}</td><td>${escHtml(reg.nombre)}</td><td>${formatearHoraCliente(reg.horaEntrada)}</td><td>${reg.horaSalida ? formatearHoraCliente(reg.horaSalida) : `<button class="btn-small btn-danger" onclick="abrirModalSalidaAdmin('${reg.usuario}','${escHtml(reg.nombre)}','${reg.fechaEntrada}')">🚪 Cerrar</button>`}</td><td>${formatearHoraCliente(reg.tiempoProductivo)}</td></tr>`;
-            });
-            document.getElementById('tabla-asistencias').innerHTML = html + '</tbody></table>';
+                return (tsD === null && tsH === null) || (ts !== null && (tsD === null || ts >= tsD) && (tsH === null || ts <= tsH));
+            }).sort((a, b) => (fechaATimestamp(b.fechaEntrada) || 0) - (fechaATimestamp(a.fechaEntrada) || 0));
+        }
+        window.aplicarFiltros = () => {
+            const regs = obtenerRegistrosAsistenciasFiltrados();
+            document.getElementById('tabla-asistencias').innerHTML = '<table><thead><tr><th>Fecha</th><th>Usuario</th><th>Nombre</th><th>Entrada</th><th>Salida</th><th>T.Prod</th></tr></thead><tbody>' +
+                regs.map(r => `<tr><td>${formatearFechaCliente(r.fechaEntrada)}</td><td>${escHtml(r.usuario)}</td><td>${escHtml(r.nombre)}</td><td>${formatearHoraCliente(r.horaEntrada)}</td><td>${r.horaSalida ? formatearHoraCliente(r.horaSalida) : `<button class="btn-small btn-danger" onclick="abrirModalSalidaAdmin('${r.usuario}','${escHtml(r.nombre)}','${r.fechaEntrada}')">🚪 Cerrar</button>`}</td><td>${formatearHoraCliente(r.tiempoProductivo)}</td></tr>`).join('') + '</tbody></table>';
         };
+        async function asegurarMapaCedulasEmpleados() {
+            if (!empleadosGlobal.length) { const d = await llamarAppsScript({ accion: 'listar_empleados' }); if (d.exito) empleadosGlobal = d.empleados || []; }
+            return Object.fromEntries(empleadosGlobal.filter(e => e.usuario).map(e => [String(e.usuario).trim().toLowerCase(), e.cedula || '-']));
+        }
+        const horaExp = v => { const t = formatearHoraCliente(v); return (!t || t === '-') ? '-' : String(t).replace(/<[^>]*>/g, '').trim(); };
+        window.exportarAsistenciasCSV = async () => {
+            const regs = obtenerRegistrosAsistenciasFiltrados(); if (!regs.length) return alert('No hay registros para exportar.');
+            const mapa = await asegurarMapaCedulasEmpleados();
+            const csv = [['Cedula', 'Nombre y Apellido', 'Fecha', 'Hora de Entrada', 'Hora de Salida']].concat(regs.map(r => [mapa[String(r.usuario || '').trim().toLowerCase()] || r.cedula || '-', r.nombre || r.usuario || '-', formatearFechaCliente(r.fechaEntrada), horaExp(r.horaEntrada), horaExp(r.horaSalida)])).map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n');
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })); a.download = `${(infoEmpresaGlobal?.nombre || 'Asistencias').replace(/\s+/g, '_')}_Asistencias.csv`; document.body.appendChild(a); a.click(); a.remove();
+        };
+        window.imprimirAsistencias = async () => {
+            const regs = obtenerRegistrosAsistenciasFiltrados(); if (!regs.length) return alert('No hay registros para imprimir.');
+            const mapa = await asegurarMapaCedulasEmpleados(), win = window.open('', '_blank', 'width=900,height=700'); if (!win) return alert('Habilita las ventanas emergentes.');
+            const filas = regs.map(r => `<tr><td>${escHtml(mapa[String(r.usuario || '').trim().toLowerCase()] || r.cedula || '-')}</td><td>${escHtml(r.nombre || r.usuario || '-')}</td><td>${escHtml(formatearFechaCliente(r.fechaEntrada))}</td><td>${escHtml(horaExp(r.horaEntrada))}</td><td>${escHtml(horaExp(r.horaSalida))}</td></tr>`).join('');
+            win.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte</title><style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #ccc;padding:7px;}th{background:#007bff;color:#fff;}</style></head><body><h2>${escHtml(infoEmpresaGlobal?.nombre || 'Control de Asistencia')} — Reporte de Asistencias</h2><table><thead><tr><th>Cédula</th><th>Nombre y Apellido</th><th>Fecha</th><th>Hora de Entrada</th><th>Hora de Salida</th></tr></thead><tbody>${filas}</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>`);
+            win.document.close();
+        };
+
         window.cerrarModalDetalle = () => { document.getElementById('modal-detalle').style.display = 'none'; };
         async function cargarMiRegistro() {
-            const data = await llamarAppsScript({ accion: 'listar_asistencias' });
-            const hoy = obtenerFechaHoyDisplay();
-            const regs = (data.registros || []).filter(r => r.usuario === usuarioActual && formatearFechaCliente(r.fechaEntrada) === hoy);
+            const d = await llamarAppsScript({ accion: 'listar_asistencias' }), hoy = obtenerFechaHoyDisplay();
+            const regs = (d.registros || []).filter(r => r.usuario === usuarioActual && formatearFechaCliente(r.fechaEntrada) === hoy);
             const cont = document.getElementById('mi-registro-hoy');
             if (!regs.length) { cont.innerHTML = `<p class="loading">No has registrado asistencia hoy (${hoy})</p>`; return; }
             const r = regs[regs.length - 1];
             cont.innerHTML = `<table><tbody><tr><td><strong>Entrada:</strong></td><td>${formatearHoraCliente(r.horaEntrada)}</td></tr><tr><td><strong>Comida In:</strong></td><td>${formatearHoraCliente(r.horaIniRef)}</td></tr><tr><td><strong>Comida Out:</strong></td><td>${formatearHoraCliente(r.horaFinRef)}</td></tr><tr><td><strong>Salida:</strong></td><td>${formatearHoraCliente(r.horaSalida)}</td></tr></tbody></table>`;
         }
-        function inicializarMapa(lat, lng) {
-            if (mapaEmpresa) mapaEmpresa.remove();
-            mapaEmpresa = L.map('mapa-empresa').setView([parseFloat(lat) || 10.4806, parseFloat(lng) || -66.9036], 15);
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }).addTo(mapaEmpresa);
-            marcadorEmpresa = L.marker([parseFloat(lat) || 10.4806, parseFloat(lng) || -66.9036], { draggable: true }).addTo(mapaEmpresa);
-            marcadorEmpresa.on('dragend', e => {
-                const pos = e.target.getLatLng();
-                document.getElementById('empresa-latitud').value = pos.lat.toFixed(7);
-                document.getElementById('empresa-longitud').value = pos.lng.toFixed(7);
-            });
-        }
-        window.usarMiUbicacionActual = () => navigator.geolocation?.getCurrentPosition(p => {
-            document.getElementById('empresa-latitud').value = p.coords.latitude.toFixed(7);
-            document.getElementById('empresa-longitud').value = p.coords.longitude.toFixed(7);
-            inicializarMapa(p.coords.latitude, p.coords.longitude);
-        });
-        window.actualizarMapaManual = () => inicializarMapa(document.getElementById('empresa-latitud').value, document.getElementById('empresa-longitud').value);
+        window.usarMiUbicacionActual = () => navigator.geolocation?.getCurrentPosition(p => { document.getElementById('empresa-latitud').value = p.coords.latitude.toFixed(7); document.getElementById('empresa-longitud').value = p.coords.longitude.toFixed(7); window.actualizarMapaManual(); }, undefined, { enableHighAccuracy: true, maximumAge: 0 });
+        window.actualizarMapaManual = () => { const c = getEmpresaCoords(infoEmpresaGlobal); renderMapaEmpresa(document.getElementById('empresa-latitud').value, document.getElementById('empresa-longitud').value, c.radio); };
         window.cargarDatosEmpresa = async () => {
-            const data = await llamarAppsScript({ accion: 'obtener_empresa' });
-            if (data.exito && data.empresa) {
-                document.getElementById('empresa-nombre').value = data.empresa.nombre;
-                document.getElementById('empresa-slogan').value = data.empresa.slogan;
-                document.getElementById('empresa-direccion').value = data.empresa.direccion;
-                document.getElementById('empresa-latitud').value = data.empresa.latitud;
-                document.getElementById('empresa-longitud').value = data.empresa.longitud;
-                inicializarMapa(data.empresa.latitud, data.empresa.longitud);
+            const d = await llamarAppsScript({ accion: 'obtener_empresa' });
+            if (d.exito && d.empresa) {
+                infoEmpresaGlobal = d.empresa;
+                document.getElementById('empresa-nombre').value = d.empresa.nombre; document.getElementById('empresa-slogan').value = d.empresa.slogan;
+                document.getElementById('empresa-direccion').value = d.empresa.direccion; document.getElementById('empresa-latitud').value = d.empresa.latitud;
+                document.getElementById('empresa-longitud').value = d.empresa.longitud;
+                renderMapaEmpresa(d.empresa.latitud, d.empresa.longitud, getEmpresaCoords(d.empresa).radio);
             }
         };
         window.guardarDatosEmpresa = async () => {
-            const payload = {
-                accion: 'guardar_empresa',
-                nombre: document.getElementById('empresa-nombre').value.trim(),
-                slogan: document.getElementById('empresa-slogan').value.trim(),
-                direccion: document.getElementById('empresa-direccion').value.trim(),
-                latitud: document.getElementById('empresa-latitud').value.trim(),
-                longitud: document.getElementById('empresa-longitud').value.trim()
-            };
-            const res = await llamarAppsScript(payload);
-            document.getElementById('msg-empresa').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
+            const r = await llamarAppsScript({ accion: 'guardar_empresa', nombre: document.getElementById('empresa-nombre').value.trim(), slogan: document.getElementById('empresa-slogan').value.trim(), direccion: document.getElementById('empresa-direccion').value.trim(), latitud: document.getElementById('empresa-latitud').value.trim(), longitud: document.getElementById('empresa-longitud').value.trim() });
+            document.getElementById('msg-empresa').innerText = (r.exito ? '✅ ' : '❌ ') + r.mensaje;
         };
         window.abrirModalSalidaAdmin = (u, n, f) => { salidaAdminUsuario = u; salidaAdminFecha = f; document.getElementById('salida-nombre-display').innerText = n; document.getElementById('salida-fecha-display').innerText = f; document.getElementById('modal-salida-admin').style.display = 'block'; };
         window.cerrarModalSalidaAdmin = () => { document.getElementById('modal-salida-admin').style.display = 'none'; };
         window.confirmarSalidaAdmin = async () => {
-            const just = document.getElementById('salida-justificacion').value.trim();
-            if (just.length < 10) return;
-            const res = await llamarAppsScript({ accion: 'marcar_salida_admin', usuario: salidaAdminUsuario, fecha: salidaAdminFecha, justificacion: just, admin: nombreUsuarioActual });
-            if (res.exito) { cerrarModalSalidaAdmin(); cargarAsistencias(true); }
+            const j = document.getElementById('salida-justificacion').value.trim(); if (j.length < 10) return;
+            const r = await llamarAppsScript({ accion: 'marcar_salida_admin', usuario: salidaAdminUsuario, fecha: salidaAdminFecha, justificacion: j, admin: nombreUsuarioActual });
+            if (r.exito) { cerrarModalSalidaAdmin(); cargarAsistencias(true); }
         };
         async function cargarTurnosEnSelects() {
-            const data = await llamarAppsScript({ accion: 'listar_turnos' });
-            turnosGlobal = data.turnos || [];
-            ['emp-turnoId', 'editar-turnoId'].forEach(id => {
-                const sel = document.getElementById(id);
-                if (!sel) return;
-                sel.innerHTML = '<option value="">-- Sin turno --</option>';
-                turnosGlobal.forEach(t => sel.add(new Option(`${t.nombre} (${t.horaEntrada}-${t.horaSalida})`, t.id)));
-            });
+            const d = await llamarAppsScript({ accion: 'listar_turnos' }); turnosGlobal = d.turnos || [];
+            ['emp-turnoId', 'editar-turnoId'].forEach(id => { const s = document.getElementById(id); if (!s) return; s.innerHTML = '<option value="">-- Sin turno --</option>'; turnosGlobal.forEach(t => s.add(new Option(`${t.nombre} (${t.horaEntrada}-${t.horaSalida})`, t.id))); });
         }
         window.crearTurno = async () => {
             const dias = [0,1,2,3,4,5,6].filter(d => document.getElementById('dia-' + d).checked).join(',');
-            const res = await llamarAppsScript({ accion: 'crear_turno', nombre: document.getElementById('turno-nombre').value.trim(), descripcion: document.getElementById('turno-descripcion').value.trim(), horaEntrada: document.getElementById('turno-entrada').value, horaSalida: document.getElementById('turno-salida').value, toleranciaMinutos: parseInt(document.getElementById('turno-tolerancia').value) || 0, diasLaborables: dias });
-            document.getElementById('msg-turno').innerText = (res.exito ? '✅ ' : '❌ ') + res.mensaje;
-            if (res.exito) { cargarTurnos(); cargarTurnosEnSelects(); }
+            const r = await llamarAppsScript({ accion: 'crear_turno', nombre: document.getElementById('turno-nombre').value.trim(), descripcion: document.getElementById('turno-descripcion').value.trim(), horaEntrada: document.getElementById('turno-entrada').value, horaSalida: document.getElementById('turno-salida').value, toleranciaMinutos: parseInt(document.getElementById('turno-tolerancia').value) || 0, diasLaborables: dias });
+            document.getElementById('msg-turno').innerText = (r.exito ? '✅ ' : '❌ ') + r.mensaje;
+            if (r.exito) { cargarTurnos(); cargarTurnosEnSelects(); }
         };
         window.cargarTurnos = async () => {
-            const data = await llamarAppsScript({ accion: 'listar_turnos' });
-            turnosGlobal = data.turnos || [];
-            let html = '<table><thead><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Acciones</th></tr></thead><tbody>';
-            turnosGlobal.forEach(t => { html += `<tr><td>${escHtml(t.nombre)}</td><td>${escHtml(t.horaEntrada)}</td><td>${escHtml(t.horaSalida)}</td><td><button class="btn-small btn-danger" onclick="eliminarTurno('${escHtml(t.id)}')">🗑️</button></td></tr>`; });
-            document.getElementById('tabla-turnos').innerHTML = html + '</tbody></table>';
+            const d = await llamarAppsScript({ accion: 'listar_turnos' }); turnosGlobal = d.turnos || [];
+            document.getElementById('tabla-turnos').innerHTML = '<table><thead><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Acciones</th></tr></thead><tbody>' + turnosGlobal.map(t => `<tr><td>${escHtml(t.nombre)}</td><td>${escHtml(t.horaEntrada)}</td><td>${escHtml(t.horaSalida)}</td><td><button class="btn-small btn-danger" onclick="eliminarTurno('${escHtml(t.id)}')">🗑️</button></td></tr>`).join('') + '</tbody></table>';
         };
         window.eliminarTurno = async id => { await llamarAppsScript({ accion: 'eliminar_turno', id }); cargarTurnos(); cargarTurnosEnSelects(); };
         window.cerrarSesion = () => {
-            usuarioActual = null; nombreUsuarioActual = null; detenerCamara(); resetearEstadoLiveness('');
-            document.getElementById('pantalla-usuario').classList.remove('activa');
-            document.getElementById('pantalla-admin').classList.remove('activa');
-            document.getElementById('main-container').classList.add('login-container');
-            document.getElementById('pantalla-login').classList.add('activa');
+            usuarioActual = null; nombreUsuarioActual = null; detenerCamara(); resetLivenessChecklist('');
+            document.getElementById('pantalla-usuario').classList.remove('activa'); document.getElementById('pantalla-admin').classList.remove('activa');
+            document.getElementById('main-container').classList.add('login-container'); document.getElementById('pantalla-login').classList.add('activa');
         };
         document.getElementById('password').addEventListener('keypress', e => { if (e.key === 'Enter') iniciarSesion(); });
         window.addEventListener('DOMContentLoaded', () => {
             cargarInfoEmpresaLogin();
             if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
         });
-        function obtenerRegistrosAsistenciasFiltrados() {
-    const trabajador = document.getElementById('filtro-trabajador').value;
-    const desde = document.getElementById('filtro-desde').value;
-    const hasta = document.getElementById('filtro-hasta').value;
-    const tsDesde = desde ? fechaATimestamp(desde) : null;
-    const tsHasta = hasta ? fechaATimestamp(hasta) : null;
-
-    return (todosLosRegistros || [])
-        .filter(function(r) {
-            if (trabajador !== 'todos' && r.usuario !== trabajador) return false;
-            const ts = fechaATimestamp(r.fechaEntrada);
-            if (tsDesde !== null || tsHasta !== null) {
-                if (ts === null) return false;
-                if (tsDesde !== null && ts < tsDesde) return false;
-                if (tsHasta !== null && ts > tsHasta) return false;
-            }
-            return true;
-        })
-        .sort(function(a, b) {
-            return (fechaATimestamp(b.fechaEntrada) || 0) - (fechaATimestamp(a.fechaEntrada) || 0);
-        });
-}
-
-function formatearHoraExportacion(valor) {
-    const txt = formatearHoraCliente(valor);
-    if (!txt || txt === '-') return '-';
-    return String(txt).replace(/<[^>]*>/g, '').trim();
-}
-
-async function asegurarMapaCedulasEmpleados() {
-    if (!empleadosGlobal || empleadosGlobal.length === 0) {
-        try {
-            const data = await llamarAppsScript({ accion: 'listar_empleados' });
-            if (data.exito && Array.isArray(data.empleados)) {
-                empleadosGlobal = data.empleados;
-            }
-        } catch (e) {
-            console.error('No se pudieron cargar empleados para cédulas:', e);
-        }
-    }
-    const mapa = {};
-    (empleadosGlobal || []).forEach(function(emp) {
-        if (emp.usuario) mapa[String(emp.usuario).trim().toLowerCase()] = emp.cedula || '-';
-    });
-    return mapa;
-}
-
-window.exportarAsistenciasCSV = async function() {
-    const filtrados = obtenerRegistrosAsistenciasFiltrados();
-    if (!filtrados.length) {
-        alert('No hay registros de asistencia para exportar.');
-        return;
-    }
-    const mapaCedulas = await asegurarMapaCedulasEmpleados();
-    const filas = [['Cedula', 'Nombre y Apellido', 'Fecha', 'Hora de Entrada', 'Hora de Salida']];
-
-    filtrados.forEach(function(reg) {
-        const cedula = mapaCedulas[String(reg.usuario || '').trim().toLowerCase()] || reg.cedula || '-';
-        filas.push([
-            cedula,
-            reg.nombre || reg.usuario || '-',
-            formatearFechaCliente(reg.fechaEntrada),
-            formatearHoraExportacion(reg.horaEntrada),
-            formatearHoraExportacion(reg.horaSalida)
-        ]);
-    });
-
-    const csv = filas.map(function(row) {
-        return row.map(function(val) {
-            return '"' + String(val == null ? '' : val).replace(/"/g, '""') + '"';
-        }).join(';');
-    }).join('\r\n');
-
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre.replace(/\s+/g, '_') : 'Asistencias';
-    a.href = url;
-    a.download = nombreEmp + '_Asistencias.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-};
-
-window.imprimirAsistencias = async function() {
-    const filtrados = obtenerRegistrosAsistenciasFiltrados();
-    if (!filtrados.length) {
-        alert('No hay registros de asistencia para imprimir.');
-        return;
-    }
-    const mapaCedulas = await asegurarMapaCedulasEmpleados();
-    const nombreEmp = (infoEmpresaGlobal && infoEmpresaGlobal.nombre) ? infoEmpresaGlobal.nombre : 'Control de Asistencia';
-    const win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) {
-        alert('Habilita las ventanas emergentes para imprimir.');
-        return;
-    }
-
-    const filasHtml = filtrados.map(function(reg) {
-        const cedula = mapaCedulas[String(reg.usuario || '').trim().toLowerCase()] || reg.cedula || '-';
-        return '<tr>' +
-            '<td>' + escHtml(cedula) + '</td>' +
-            '<td>' + escHtml(reg.nombre || reg.usuario || '-') + '</td>' +
-            '<td>' + escHtml(formatearFechaCliente(reg.fechaEntrada)) + '</td>' +
-            '<td>' + escHtml(formatearHoraExportacion(reg.horaEntrada)) + '</td>' +
-            '<td>' + escHtml(formatearHoraExportacion(reg.horaSalida)) + '</td>' +
-            '</tr>';
-    }).join('');
-
-    const html = '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte de Asistencias</title>' +
-        '<style>body{font-family:Segoe UI,Arial,sans-serif;padding:20px;color:#222;}h2{color:#007bff;margin-bottom:6px;}' +
-        'table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px;}th,td{border:1px solid #ccc;padding:7px;text-align:left;}' +
-        'th{background:#007bff;color:#fff;}@media print{.no-print{display:none;}}</style></head><body>' +
-        '<h2>' + escHtml(nombreEmp) + ' — Reporte de Asistencias</h2>' +
-        '<table><thead><tr><th>Cédula</th><th>Nombre y Apellido</th><th>Fecha</th><th>Hora de Entrada</th><th>Hora de Salida</th></tr></thead><tbody>' +
-        filasHtml + '</tbody></table>' +
-        '<div class="no-print" style="margin-top:16px;"><button onclick="window.print()">🖨️ Imprimir</button></div>' +
-        '<script>window.onload=function(){window.print();};<\/script></body></html>';
-
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-};
     </script>
 </body>
 </html>
