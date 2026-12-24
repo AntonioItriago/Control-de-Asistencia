@@ -383,6 +383,16 @@ function obtenerHojaTurnos() {
   return sheet;
 }
 
+function normalizarHoraTextoTurno(valor) {
+  if (!valor && valor !== 0) return '';
+  if (esFechaGS(valor)) {
+    return Utilities.formatDate(valor, 'America/Caracas', 'HH:mm');
+  }
+  const s = String(valor).trim().replace(/^'/, '');
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  return m ? pad2(parseInt(m[1], 10)) + ':' + m[2] : s;
+}
+
 function crearTurno(data) {
   const sheet = obtenerHojaTurnos();
   const datos = sheet.getDataRange().getValues();
@@ -392,7 +402,9 @@ function crearTurno(data) {
     }
   }
   const id = 'TRN-' + Date.now();
-  sheet.appendRow([id, data.nombre, data.horaEntrada, data.horaSalida, parseInt(data.toleranciaMinutos) || 0, data.diasLaborables || '1,2,3,4,5', data.descripcion || '']);
+  const horaEntradaTxt = "'" + normalizarHoraTextoTurno(data.horaEntrada);
+  const horaSalidaTxt = "'" + normalizarHoraTextoTurno(data.horaSalida);
+  sheet.appendRow([id, data.nombre, horaEntradaTxt, horaSalidaTxt, parseInt(data.toleranciaMinutos) || 0, data.diasLaborables || '1,2,3,4,5', data.descripcion || '']);
   return { exito: true, mensaje: 'Turno "' + data.nombre + '" creado', id: id };
 }
 
@@ -405,8 +417,8 @@ function listarTurnos() {
       turnos.push({
         id: String(datos[i][0]).trim(),
         nombre: String(datos[i][1]).trim(),
-        horaEntrada: (datos[i][2] instanceof Date ? formatearHora(datos[i][2]).slice(0, 5) : String(datos[i][2]).trim()),
-        horaSalida: (datos[i][3] instanceof Date ? formatearHora(datos[i][3]).slice(0, 5) : String(datos[i][3]).trim()),
+        horaEntrada: normalizarHoraTextoTurno(datos[i][2]),
+        horaSalida: normalizarHoraTextoTurno(datos[i][3]),
         toleranciaMinutos: parseInt(datos[i][4]) || 0,
         diasLaborables: String(datos[i][5]).trim(),
         descripcion: String(datos[i][6] || '').trim()
@@ -423,8 +435,8 @@ function editarTurno(data) {
     if (String(datos[i][0]).trim() === String(data.id).trim()) {
       const fila = i + 1;
       if (data.nombre !== undefined) sheet.getRange(fila, 2).setValue(data.nombre);
-      if (data.horaEntrada !== undefined) sheet.getRange(fila, 3).setValue(data.horaEntrada);
-      if (data.horaSalida !== undefined) sheet.getRange(fila, 4).setValue(data.horaSalida);
+      if (data.horaEntrada !== undefined) sheet.getRange(fila, 3).setValue("'" + normalizarHoraTextoTurno(data.horaEntrada));
+      if (data.horaSalida !== undefined) sheet.getRange(fila, 4).setValue("'" + normalizarHoraTextoTurno(data.horaSalida));
       if (data.toleranciaMinutos !== undefined) sheet.getRange(fila, 5).setValue(parseInt(data.toleranciaMinutos) || 0);
       if (data.diasLaborables !== undefined) sheet.getRange(fila, 6).setValue(data.diasLaborables);
       if (data.descripcion !== undefined) sheet.getRange(fila, 7).setValue(data.descripcion);

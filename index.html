@@ -507,6 +507,16 @@
         const llamarAppsScript = async datos => JSON.parse(await (await fetch(URL_APPS_SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(datos), redirect: 'follow' })).text());
         const esCoordValida = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
+        function formatearHoraTurno(v) {
+            if (!v) return '-';
+            const s = String(v).trim().replace(/^'/, '');
+            const m = s.match(/^(\d{1,2}:\d{2})(?::\d{2})?$/);
+            if (m) return m[1].padStart(5, '0');
+            const d = new Date(s);
+            if (isNaN(d.getTime())) return s;
+            return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+        }
+
         function getEmpresaCoords(emp) {
             if (!emp) return { lat: null, lng: null, radio: 100, valida: false };
             let lat = parseFloat(emp.latitud ?? emp.lat), lng = parseFloat(emp.longitud ?? emp.lng);
@@ -890,7 +900,7 @@
         };
         async function cargarTurnosEnSelects() {
             const d = await llamarAppsScript({ accion: 'listar_turnos' }); turnosGlobal = d.turnos || [];
-            ['emp-turnoId', 'editar-turnoId'].forEach(id => { const s = document.getElementById(id); if (!s) return; s.innerHTML = '<option value="">-- Sin turno --</option>'; turnosGlobal.forEach(t => s.add(new Option(`${t.nombre} (${t.horaEntrada}-${t.horaSalida})`, t.id))); });
+            ['emp-turnoId', 'editar-turnoId'].forEach(id => { const s = document.getElementById(id); if (!s) return; s.innerHTML = '<option value="">-- Sin turno --</option>'; turnosGlobal.forEach(t => s.add(new Option(`${t.nombre} (${formatearHoraTurno(t.horaEntrada)}-${formatearHoraTurno(t.horaSalida)})`, t.id))); });
         }
         window.crearTurno = async () => {
             const dias = [0,1,2,3,4,5,6].filter(d => document.getElementById('dia-' + d).checked).join(',');
@@ -900,7 +910,7 @@
         };
         window.cargarTurnos = async () => {
             const d = await llamarAppsScript({ accion: 'listar_turnos' }); turnosGlobal = d.turnos || [];
-            document.getElementById('tabla-turnos').innerHTML = '<table><thead><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Acciones</th></tr></thead><tbody>' + turnosGlobal.map(t => `<tr><td>${escHtml(t.nombre)}</td><td>${escHtml(t.horaEntrada)}</td><td>${escHtml(t.horaSalida)}</td><td><button class="btn-small btn-danger" onclick="eliminarTurno('${escHtml(t.id)}')">🗑️</button></td></tr>`).join('') + '</tbody></table>';
+            document.getElementById('tabla-turnos').innerHTML = '<table><thead><tr><th>Nombre</th><th>Entrada</th><th>Salida</th><th>Acciones</th></tr></thead><tbody>' + turnosGlobal.map(t => `<tr><td>${escHtml(t.nombre)}</td><td>${escHtml(formatearHoraTurno(t.horaEntrada))}</td><td>${escHtml(formatearHoraTurno(t.horaSalida))}</td><td><button class="btn-small btn-danger" onclick="eliminarTurno('${escHtml(t.id)}')">🗑️</button></td></tr>`).join('') + '</tbody></table>';
         };
         window.eliminarTurno = async id => { await llamarAppsScript({ accion: 'eliminar_turno', id }); cargarTurnos(); cargarTurnosEnSelects(); };
         window.cerrarSesion = () => {
