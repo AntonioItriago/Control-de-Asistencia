@@ -3,6 +3,7 @@ const SPREADSHEET_ID = '16lNZjqLUGSRWVnWEGgWw3VnnN425FouaLEGtGzR6s2c';
 function getSS() {
   return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
 }
+
 // ==================== RECIBIR PETICIONES ====================
 function doPost(e) {
   let data;
@@ -81,7 +82,7 @@ function doGet(e) {
 
 // ==================== LOGIN ====================
 function procesarLogin(usuario, password) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Usuarios');
+  const sheet = getSS().getSheetByName('Usuarios');
   if (!sheet) return { exito: false, mensaje: "No existe hoja 'Usuarios'" };
   const datos = sheet.getDataRange().getValues();
   for (let i = 1; i < datos.length; i++) {
@@ -101,7 +102,7 @@ function procesarLogin(usuario, password) {
 
 // ==================== REGISTRAR ASISTENCIA ====================
 function registrarAsistencia(data) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   const sheet = ss.getSheetByName('Asistencias');
   if (!sheet) return { exito: false, mensaje: "No existe hoja 'Asistencias'" };
 
@@ -196,7 +197,7 @@ function registrarAsistencia(data) {
 
 // ==================== SALIDA ADMIN ====================
 function marcarSalidaAdmin(data) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   const sheet = ss.getSheetByName('Asistencias');
   if (!sheet) return { exito: false, mensaje: "No existe hoja 'Asistencias'" };
   if (!data.justificacion || String(data.justificacion).trim().length < 10) {
@@ -226,7 +227,7 @@ function marcarSalidaAdmin(data) {
 
 // ==================== EMPRESA ====================
 function guardarEmpresa(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Empresa');
+  const sheet = getSS().getSheetByName('Empresa');
   if (!sheet) return { exito: false, mensaje: "No existe hoja 'Empresa'. Créala con encabezados: Nombre, Slogan, Direccion, Latitud, Longitud" };
   sheet.getRange(2, 1).setValue(data.nombre || '');
   sheet.getRange(2, 2).setValue(data.slogan || '');
@@ -237,7 +238,7 @@ function guardarEmpresa(data) {
 }
 
 function obtenerEmpresa() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Empresa');
+  const sheet = getSS().getSheetByName('Empresa');
   if (!sheet) return { exito: false, mensaje: "No existe hoja 'Empresa'" };
   const datos = sheet.getRange(2, 1, 1, 5).getValues()[0];
   return {
@@ -254,7 +255,7 @@ function obtenerEmpresa() {
 
 // ==================== EMPLEADOS ====================
 function crearEmpleado(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Usuarios');
+  const sheet = getSS().getSheetByName('Usuarios');
   const datos = sheet.getDataRange().getValues();
   const cedula = String(data.cedula || '').trim();
   for (let i = 1; i < datos.length; i++) {
@@ -278,7 +279,7 @@ function crearEmpleado(data) {
 }
 
 function listarEmpleados() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Usuarios');
+  const sheet = getSS().getSheetByName('Usuarios');
   const datos = sheet.getDataRange().getValues();
   const empleados = [];
   for (let i = 1; i < datos.length; i++) {
@@ -302,7 +303,7 @@ function listarEmpleados() {
 }
 
 function eliminarEmpleado(usuario) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Usuarios');
+  const sheet = getSS().getSheetByName('Usuarios');
   const datos = sheet.getDataRange().getValues();
   for (let i = 1; i < datos.length; i++) {
     if (String(datos[i][0]).trim() === String(usuario).trim()) {
@@ -314,7 +315,7 @@ function eliminarEmpleado(usuario) {
 }
 
 function editarEmpleado(data) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Usuarios');
+  const sheet = getSS().getSheetByName('Usuarios');
   const datos = sheet.getDataRange().getValues();
   for (let i = 1; i < datos.length; i++) {
     if (String(datos[i][0]).trim() === String(data.usuario).trim()) {
@@ -332,7 +333,7 @@ function editarEmpleado(data) {
 }
 
 function cambiarPassword(usuario, passwordActual, passwordNueva) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Usuarios');
+  const sheet = getSS().getSheetByName('Usuarios');
   const datos = sheet.getDataRange().getValues();
   for (let i = 1; i < datos.length; i++) {
     if (String(datos[i][0]).trim() === String(usuario).trim()) {
@@ -348,7 +349,7 @@ function cambiarPassword(usuario, passwordActual, passwordNueva) {
 
 // ==================== ASISTENCIAS ====================
 function listarAsistencias() {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Asistencias');
+  const sheet = getSS().getSheetByName('Asistencias');
   const datos = sheet.getDataRange().getValues();
   const registros = [];
   for (let i = 1; i < datos.length; i++) {
@@ -379,7 +380,7 @@ function listarAsistencias() {
 
 // ==================== TURNOS ====================
 function obtenerHojaTurnos() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   let sheet = ss.getSheetByName('Turnos');
   if (!sheet) {
     sheet = ss.insertSheet('Turnos');
@@ -530,7 +531,7 @@ function calcularHorasJornadaLite(horaEntrada, horaSalida, horaComidaIn, horaCom
 }
 
 function generarReporteAsistenciaPersonal(data) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   const fechaInicioObj = parsearFechaGS(data.fechaInicio);
   const fechaFinObj = parsearFechaGS(data.fechaFin);
   if (!fechaInicioObj || !fechaFinObj) return { exito: false, mensaje: 'Fechas inválidas' };
@@ -619,7 +620,7 @@ function generarReporteAsistenciaPersonal(data) {
 // ==================== AUXILIARES ====================
 function formatearFecha(valor) {
   if (!valor) return '';
-  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'America/Caracas';
+  const tz = getSS().getSpreadsheetTimeZone() || 'America/Caracas';
   if (esFechaGS(valor)) {
     return Utilities.formatDate(valor, tz, 'dd/MM/yyyy');
   }
@@ -630,7 +631,7 @@ function formatearFecha(valor) {
 
 function formatearHora(valor) {
   if (!valor) return '';
-  const tz = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone() || 'America/Caracas';
+  const tz = getSS().getSpreadsheetTimeZone() || 'America/Caracas';
   if (esFechaGS(valor)) return Utilities.formatDate(valor, tz, 'HH:mm:ss');
   const s = String(valor).trim();
   const m = s.match(/(\d{2}:\d{2}:\d{2})/);
